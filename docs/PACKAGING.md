@@ -51,3 +51,11 @@ commands do not require them, and there is no automatic paid-cloud fallback.
 Linux: source tests and native launcher PE format, import table and
 cross-build checked. Windows: first-run prompts, actual launcher execution,
 frozen app build, GUI startup, and GPU/Ollama behavior are not yet tested.
+
+## Windows CI follow-up
+The initial v0.2.1 Windows workflow installed its dependencies successfully,
+but tests used Python's default temporary directory under AppData, which is
+correctly rejected by the scope policy. On main, test fixtures now use an
+isolated temporary directory in the checkout; the production scope policy
+is unchanged. The original release tag/archive remain intact. See GitHub Actions
+for the Windows build and artifact status.

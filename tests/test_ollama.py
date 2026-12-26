@@ -19,7 +19,9 @@ def call(name,args):
 
 class LocalTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
+        # Use a dedicated folder in the checkout. Windows TEMP commonly lives
+        # under protected AppData; do not weaken application scope policy for tests.
+        self.tmp=tempfile.TemporaryDirectory(prefix="shurai-test-",dir=Path(__file__).resolve().parents[1])
         self.addCleanup(self.tmp.cleanup)
         self.base=Path(self.tmp.name)
         self.scope=self.base/"workspace";self.scope.mkdir()

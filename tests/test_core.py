@@ -12,7 +12,9 @@ from shurai.media import image_bytes
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
+        # Use a dedicated folder in the checkout. Windows TEMP commonly lives
+        # under protected AppData; do not weaken application scope policy for tests.
+        self.tmp=tempfile.TemporaryDirectory(prefix="shurai-test-",dir=pathlib.Path(__file__).resolve().parents[1])
         self.base=pathlib.Path(self.tmp.name)
         self.root=self.base/"Project folder 中文";self.root.mkdir()
         self.store=Store(self.base/"test.db")
