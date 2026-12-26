@@ -22,7 +22,7 @@ class Base(unittest.TestCase):
     def registry(self,mode="Assist",approve=None,cloud=False):
         return Registry(str(self.root),self.store,ApprovalBroker(approve or self.approve,self.stop,mode),self.stop,cloud)
     def run_agent(self,prompt,mode="Offline",key="",provider_factory=OpenAI):
-        return Agent(self.store,Settings(scope=str(self.root),mode=mode),key,self.approve,self.stop,lambda *x:None,provider_factory).run(prompt)
+        return Agent(self.store,Settings(scope=str(self.root),mode=mode,provider="openai"),key,self.approve,self.stop,lambda *x:None,provider_factory).run(prompt)
 class ConfigTests(Base):
     def test_config_recovery(self):
         f=self.base/"s.json";f.write_text("{bad")
@@ -259,7 +259,7 @@ class DownloadsAndApiRegressionTests(Base):
     def make_agent(self,scope="",mode="Assist",key="fake",provider_factory=None,approve=None):
         def reject_cloud(*args,**kwargs):
             self.fail("Unexpected cloud connection for local command")
-        return Agent(self.store,Settings(scope=scope,mode=mode),key,approve or self.approve,self.stop,lambda *x:None,provider_factory or reject_cloud)
+        return Agent(self.store,Settings(scope=scope,mode=mode,provider="openai"),key,approve or self.approve,self.stop,lambda *x:None,provider_factory or reject_cloud)
     def test_pdf_user_phrase_local_and_grouped(self):
         (self.root/"lecture.PDF").write_bytes(b"not parsed")
         nested=self.root/"semester 1";nested.mkdir();(nested/"chemistry.pdf").write_bytes(b"not parsed")

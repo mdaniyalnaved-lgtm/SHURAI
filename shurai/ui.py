@@ -4,7 +4,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 import threading, queue, time, json, math, os, datetime, sys
 from pathlib import Path
 from dataclasses import replace
-from .config import Settings, Secrets, data_dir, MODELS, MODES
+from .config import Settings, Secrets, data_dir, MODELS, MODES, PROVIDERS, LOCAL_MODELS
 from . import __version__
 from .storage import Store
 from .agent import Agent,local_intent
@@ -52,9 +52,11 @@ class App:
         self.style.map("Treeview",background=[("selected","#25495f")])
         self.style.configure("Horizontal.TProgressbar",background=ACCENT,troughcolor=FIELD,bordercolor=FIELD,lightcolor=ACCENT,darkcolor=ACCENT)
         self.shell();self.show("Assistant");self.poll();self.animate();self.refresh_top()
-        if not self.secrets.get():
-            self.add_message("assistant","SHURAI is ready in local mode. Try “open downloads folder”, “list PDFs in downloads” or “system status”. Add an OpenAI API key for broader reasoning.")
-        else:self.add_message("assistant","SHURAI has an API key configured. Try “test API” to verify the connection, or use local commands.")
+        if self.settings.provider=="ollama":
+            self.add_message("assistant","SHURAI is configured for free local AI via Ollama. Start Ollama, install the selected model, then type “test local AI”. No API key needed.")
+        elif self.settings.provider=="openai" and self.secrets.get():
+            self.add_message("assistant","OpenAI is selected. Try “test API” to verify this separately billed provider.")
+        else:self.add_message("assistant","Local commands are ready. Try “system status” or choose Ollama in Settings for free reasoning.")
         self.root.after(1400,self.reminder_tick)
 
     def shell(self):
@@ -84,8 +86,15 @@ class App:
             self.mode.set(self.settings.mode);return
         self.settings.mode=self.mode.get();self.settings.save(self.data/"settings.json");self.refresh_top()
     def refresh_top(self):
-        self.connection.set("●  OFFLINE" if self.mode.get()=="Offline" or not self.secrets.get() else "●  OPENAI READY")
-        self.budget.set(f"${self.store.spent():.3f} / ${self.settings.monthly_usd:.2f} est.")
+        if self.settings.provider=="ollama":
+            self.connection.set("●  OLLAMA · LOCAL")
+            self.budget.set("$0 API charges")
+        elif self.settings.provider=="openai":
+            self.connection.set("●  OFFLINE" if self.mode.get()=="Offline" or not self.secrets.get() else "●  OPENAI SELECTED")
+            self.budget.set(f"${self.store.spent():.3f} / ${self.settings.monthly_usd:.2f} est.")
+        else:
+            self.connection.set("●  LOCAL COMMANDS")
+            self.budget.set("$0 API charges")
     def show(self,name):
         self.view=name
         for n,b in self.nav.items():b.configure(bg=BORDER if n==name else PANEL,fg=ACCENT if n==name else FG)
@@ -164,7 +173,10 @@ class App:
         if self.view!="Assistant":return
         text=self.input.get("1.0","end").strip()
         if not text:return
-        if research and not messagebox.askyesno("Web research","Send this query to OpenAI with web search enabled? Search incurs extra API costs. Private files and chat history are excluded."):return
+        if research:
+            if self.settings.provider!="openai" or self.settings.mode=="Offline" or not self.secrets.get():
+                messagebox.showinfo("Web research","Live web research is unavailable with local-only AI. No paid request was made.");return
+            if not messagebox.askyesno("Web research","Send this query to OpenAI with web search enabled? Search incurs extra API costs. Private files and chat history are excluded."):return
         if self.submit(text,research=research): self.input.delete("1.0","end")
     def submit(self,text,research=False,image=None):
         if self.running or self.capture_busy or (self.voice_worker and self.voice_worker.is_alive()):
@@ -174,14 +186,16 @@ class App:
         self.voice_stop.set();self.stop=threading.Event();self.running=True;self.task_start=time.monotonic();self.streaming=""
         self.add_message("user",text+(" [screen attached]" if image else " [web research]" if research else ""))
         self.status.set("Starting task");settings=replace(self.settings)
-        key=self.secrets.get();is_cloud=bool(key and settings.mode!="Offline" and not research and not image and (settings.mode=="Conversation" or not local_intent(text)))
-        history=list(self.history) if is_cloud else []
+        key=self.secrets.get() if settings.provider=="openai" else ""
+        intent=local_intent(text)
+        use_history=bool(settings.can_reason(key) and not research and not image and (settings.mode=="Conversation" or not intent) and not (intent and intent[0]=="test_api"))
+        history=list(self.history) if use_history else []
         def work():
             try:
                 answer=Agent(self.store,settings,key,self.ask,self.stop,self.emit).run(text,history,research,image)
             except Exception as e:
                 answer="Task failed: "+type(e).__name__+". Review setup or try a smaller task."
-            self.events.put(("done",(answer,text,is_cloud and not looks_secret(text))))
+            self.events.put(("done",(answer,text,use_history and not looks_secret(text) and not answer.startswith(("SHURAI:","Stopped.","Task failed:")))))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start();return True
     def emit(self,kind,value):self.events.put((kind,value))
     def ask(self,name,preview,stop):
@@ -254,9 +268,13 @@ class App:
         self.voice_worker=threading.Thread(target=work,daemon=True);self.voice_worker.start()
     def screen(self):
         if self.running or self.capture_busy:return
-        if self.mode.get()=="Offline" or not self.secrets.get():messagebox.showinfo("Screen","Add an API key and choose a cloud-capable mode first.");return
+        key=self.secrets.get() if self.settings.provider=="openai" else ""
+        if not self.settings.can_reason(key):
+            messagebox.showinfo("Screen","Select an Ollama vision model in Settings or configure a compatible cloud provider.");return
+        if self.settings.provider=="ollama" and not LOCAL_MODELS[self.settings.local_model]["vision"]:
+            messagebox.showinfo("Screen","Select qwen3-vl:4b-instruct or another supported vision model in Settings.");return
         prompt=self.input.get("1.0","end").strip() or "Describe the visible screen and explain any errors."
-        if not messagebox.askyesno("Capture screenshot","SHURAI will briefly hide and capture all monitors locally. You will review the image and can crop it before anything is uploaded. Close sensitive windows first. Continue?"):return
+        if not messagebox.askyesno("Capture screenshot","SHURAI will briefly hide and capture all monitors locally. You will review the image and can crop it before any AI processing. Close sensitive windows first. Continue?"):return
         self.capture_busy=True;self.status.set("Capturing screen locally");self.root.withdraw()
         def cap():
             try:img=media.capture_desktop()
@@ -289,7 +307,8 @@ class App:
                 if x2-x1<10 or y2-y1<10:messagebox.showwarning("Selection","Select a larger region or clear the selection.");return
                 sx=img.width/small.width;sy=img.height/small.height
                 chosen=img.crop((max(0,int(x1*sx)),max(0,int(y1*sy)),min(img.width,int(x2*sx)),min(img.height,int(y2*sy))))
-            if not messagebox.askyesno("Send image","Send this exact image/region and prompt to OpenAI? Image contents may include private text.",parent=win):return
+            target="local Ollama on this computer (no API charges)" if self.settings.provider=="ollama" else "OpenAI (a billed cloud request)"
+            if not messagebox.askyesno("Analyze image","Process this exact image/region and prompt using "+target+"? Image contents may include private text.",parent=win):return
             data=media.image_bytes(chosen);close();self.submit(prompt,image=data)
         row=frame(win);row.pack(fill="x",padx=15,pady=(0,15))
         button(row,"Cancel",close).pack(side="left")
@@ -346,7 +365,7 @@ class App:
         f=frame(self.system_panel);f.pack(fill="both",expand=True,padx=20,pady=(0,20))
         self.tree(f,("Process","RAM (MB)"),[(p["name"],p["ram_mb"]) for p in procs],[370,160])
     def page_memory(self):
-        self.page_header("Memory","Explicitly saved preferences remain local until you approve recall during a cloud task. Never save secrets.")
+        self.page_header("Memory","Explicitly saved preferences remain local. Cloud disclosure requires recall approval. Never save secrets.")
         bar=frame(self.body,BG);bar.pack(fill="x",pady=(0,10))
         s=tk.StringVar();entry(bar,s,width=28).pack(side="left",ipady=7);button(bar,"Search",lambda:refresh()).pack(side="left",padx=7)
         listing=frame(self.body);listing.pack(fill="both",expand=True)
@@ -455,24 +474,34 @@ class App:
         if due and self.view=="Reminders":self.show("Reminders")
         self.root.after(3000,self.reminder_tick)
     def page_settings(self):
-        self.page_header("Settings","Configure intelligence, scope and privacy. Changes apply to the next task.")
+        self.page_header("Settings","Choose an intelligence provider. Local Ollama is the default and requires no API key.")
         pane=frame(self.body);pane.pack(fill="both",expand=True)
+        provider=tk.StringVar(value=self.settings.provider);local_model=tk.StringVar(value=self.settings.local_model)
         model=tk.StringVar(value=self.settings.model);scope=tk.StringVar(value=self.settings.scope);cost=tk.StringVar(value=str(self.settings.monthly_usd))
         key=tk.StringVar();persist=tk.BooleanVar(value=False);speech=tk.BooleanVar(value=self.settings.speak);memory=tk.BooleanVar(value=self.settings.memory);streaming=tk.BooleanVar(value=self.settings.streaming)
         def section(title,desc):
-            label(pane,title,12,ACCENT,weight="bold").pack(anchor="w",padx=20,pady=(14,3))
-            label(pane,desc,9,MUTED,wraplength=760,justify="left").pack(anchor="w",padx=20,pady=(0,7))
-            r=frame(pane);r.pack(fill="x",padx=20,pady=(0,5));return r
-        r=section("OpenAI connection","Enter an API key (not a ChatGPT password). A blank field retains the existing key.")
-        entry(r,key,show="•",width=42).pack(side="left",ipady=7)
+            label(pane,title,12,ACCENT,weight="bold").pack(anchor="w",padx=20,pady=(12,3))
+            label(pane,desc,9,MUTED,wraplength=760,justify="left").pack(anchor="w",padx=20,pady=(0,6))
+            r=frame(pane);r.pack(fill="x",padx=20,pady=(0,4));return r
         def check(parent,text,var):return tk.Checkbutton(parent,text=text,variable=var,bg=PANEL,fg=FG,activebackground=PANEL,activeforeground=ACCENT,selectcolor=FIELD,font=(FONT,10),highlightthickness=0)
-        check(r,"Save to Windows Credential Manager",persist).pack(side="left",padx=10)
-        r=section("Intelligence & spending","Estimates use listed model rates, not provider billing. Failed requests retain a reserve.")
-        ttk.Combobox(r,textvariable=model,values=list(MODELS),state="readonly",width=24).pack(side="left")
-        label(r,"   Monthly USD cap ",10,MUTED).pack(side="left");entry(r,cost,width=9).pack(side="left",ipady=5)
-        check(r,"Stream replies",streaming).pack(side="left",padx=8)
-        r=section("Permitted folder","Choose a specific folder you own. SHURAI cannot access hidden, linked, system or credential paths.")
-        e=entry(r,scope,width=55);e.pack(side="left",ipady=7,fill="x",expand=True)
+        r=section("Intelligence provider","ollama = on-device (free usage); commands = no AI model; openai = optional separately billed cloud. Never switches providers automatically.")
+        ttk.Combobox(r,textvariable=provider,values=PROVIDERS,state="readonly",width=13).pack(side="left")
+        local_box=ttk.Combobox(r,textvariable=local_model,values=list(LOCAL_MODELS),state="readonly",width=27);local_box.pack(side="left",padx=10)
+        model_hint=tk.StringVar()
+        label(r,textvariable=model_hint,fg=MUTED,wraplength=300,justify="left").pack(side="left")
+        def hint(*a):
+            info=LOCAL_MODELS.get(local_model.get(),{})
+            model_hint.set(f"{info.get('size_gb','?')} GB • "+("text + vision" if info.get("vision") else "text only"))
+        local_model.trace_add("write",hint);hint()
+        r=section("Optional cloud configuration","Only used when OpenAI is explicitly selected. Existing key is retained unless forgotten.")
+        entry(r,key,show="•",width=29).pack(side="left",ipady=6)
+        ttk.Combobox(r,textvariable=model,values=list(MODELS),state="readonly",width=20).pack(side="left",padx=6)
+        label(r,"USD cap",9,MUTED).pack(side="left");entry(r,cost,width=7).pack(side="left",ipady=5,padx=5)
+        controls=frame(pane);controls.pack(fill="x",padx=20)
+        check(controls,"Save key to Credential Manager",persist).pack(side="left")
+        check(controls,"Stream replies",streaming).pack(side="left",padx=8)
+        r=section("Permitted folder","Choose a folder you own. Hidden, linked, system and credential paths remain blocked in both providers.")
+        entry(r,scope,width=44).pack(side="left",ipady=6,fill="x",expand=True)
         def browse():
             chosen=filedialog.askdirectory()
             if chosen:scope.set(chosen)
@@ -481,36 +510,39 @@ class App:
             try:scope.set(str(system.downloads_folder()))
             except (RuntimeError,OSError) as e:messagebox.showwarning("Downloads",str(e))
         button(r,"Downloads",choose_downloads).pack(side="left")
-        r=section("Voice & memory","Local Windows voice output; microphone uses the installed speech recognizer. No continuous listening.")
-        check(r,"Read assistant replies aloud",speech).pack(side="left")
+        r=section("Voice & memory","Windows speech stays local. Memory stores only approved non-sensitive preferences.")
+        check(r,"Read replies aloud",speech).pack(side="left")
         check(r,"Enable preference memory",memory).pack(side="left",padx=12)
-        r=section("Data controls",f"Local settings and database: {self.data}")
+        r=section("Connection & data",f"Local settings and database: {self.data}")
         def clear_key():
             if self.running:return
             try:self.secrets.clear();self.refresh_top();messagebox.showinfo("API","Credential removed from SHURAI.")
             except Exception as e:messagebox.showerror("API",str(e))
-        def test_voice():
-            self.speak("SHURAI speech test. The voice system is ready.")
+        def test_voice():self.speak("SHURAI speech test. The voice system is ready.")
         button(r,"Forget API key",clear_key).pack(side="left")
         button(r,"Test speaker",test_voice).pack(side="left",padx=6)
         def test_api():
-            if not self.secrets.get():
-                messagebox.showinfo("API","Save your API key in Settings first.");return
-            if not messagebox.askyesno("Test API","Send a minimal billed connectivity request using your saved model and API key?"):
-                return
-            self.show("Assistant");self.submit("test API")
-        button(r,"Test saved API",test_api).pack(side="left",padx=6)
+            s=self.settings
+            if s.provider=="commands":
+                messagebox.showinfo("Test provider","Select and save Ollama first.");return
+            if s.provider=="openai":
+                if not self.secrets.get():
+                    messagebox.showinfo("API","Save your API key first.");return
+                if not messagebox.askyesno("Test API","Send a billed connection test using saved OpenAI settings?"):return
+            self.show("Assistant");self.submit("test API" if s.provider=="openai" else "test local AI")
+        button(r,"Test saved provider",test_api).pack(side="left",padx=6)
         def save():
             if self.running or self.capture_busy:messagebox.showinfo("Settings","Stop the current task first.");return
             try:
                 selected=str(root_path(scope.get())) if scope.get() else ""
-                s=Settings(model=model.get(),scope=selected,monthly_usd=float(cost.get()),mode=self.mode.get(),speak=speech.get(),memory=memory.get(),streaming=streaming.get())
+                s=Settings(provider=provider.get(),local_model=local_model.get(),model=model.get(),scope=selected,monthly_usd=float(cost.get()),mode=self.mode.get(),speak=speech.get(),memory=memory.get(),streaming=streaming.get())
                 s.validate()
-                if key.get():self.secrets.set(key.get(),persist.get())
+                if key.get() and s.provider=="openai":self.secrets.set(key.get(),persist.get())
                 s.save(self.data/"settings.json");self.settings=s;key.set("");self.history=[];self.refresh_top();self.status.set("Settings saved")
-                messagebox.showinfo("Settings","Saved. Type “test API” in Assistant to run a minimal, non-streaming connection test.")
+                tip="Type “test local AI” in Assistant. If the model is missing, Ollama will show the pull command." if s.provider=="ollama" else "Settings saved. Test your chosen provider."
+                messagebox.showinfo("Settings",tip)
             except Exception as e:messagebox.showerror("Settings",redact(str(e)))
-        button(pane,"Save settings",save,primary=True).pack(anchor="e",padx=20,pady=18)
+        button(pane,"Save settings",save,primary=True).pack(anchor="e",padx=20,pady=12)
     def close(self):
         if self.running:
             if not messagebox.askyesno("Exit SHURAI","Stop the active task and exit? Completed actions will remain."):return

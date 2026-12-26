@@ -42,3 +42,6 @@ Add a named Tool to the registry with an exact argument schema, description, per
 - https://developers.openai.com/api/docs/guides/speech-to-text
 - https://developers.openai.com/api/docs/guides/text-to-speech
 Native Windows speech was selected over soon-to-be-retired legacy cloud audio models. No claim of realtime/wake-word support.
+
+## v0.2.0 local adapter
+ollama.py maps provider-neutral history/function calls to native Ollama chat messages at the fixed loopback address, including tool-name results, stream assembly and explicit on-disk model selection. Agent chooses selected provider; no automatic fallback. Settings migrate old installations to Ollama with old optional cloud model preserved. Both adapters share the same deterministic permission broker. Local tool output and context are bounded. No local billing reserve is created.

@@ -6,6 +6,15 @@ from pathlib import Path
 MODELS = {"gpt-6-luna": (0.10, 0.50), "gpt-6.1-terra": (1.0, 5.0),
           "gpt-6.2-sol": (2.0, 10.0)}
 MODES = ("Assist", "Conversation", "Observe", "Plan", "Offline")
+PROVIDERS = ("ollama", "openai", "commands")
+# Fixed local registry tags; never accept cloud tags, remote endpoints or arbitrary model paths.
+LOCAL_MODELS = {
+    "qwen3-vl:4b-instruct": {"vision": True, "size_gb": 3.3},
+    "qwen3:4b": {"vision": False, "size_gb": 2.5},
+    "qwen3:8b": {"vision": False, "size_gb": 5.2},
+    "qwen3-vl:8b-instruct": {"vision": True, "size_gb": 6.2},
+}
+DEFAULT_LOCAL_MODEL = "qwen3-vl:4b-instruct"
 
 def data_dir():
     return Path(os.getenv("LOCALAPPDATA", str(Path.home() / ".local/share"))) / "SHURAI"
@@ -19,6 +28,8 @@ class Settings:
     speak: bool = False
     memory: bool = True
     streaming: bool = True
+    provider: str = "ollama"
+    local_model: str = DEFAULT_LOCAL_MODEL
 
     @classmethod
     def load(cls, path: Path):
@@ -32,12 +43,21 @@ class Settings:
             return cls()
 
     def validate(self):
+        if self.provider not in PROVIDERS or self.local_model not in LOCAL_MODELS:
+            raise ValueError("Unsupported provider or local model.")
         if self.model not in MODELS or self.mode not in MODES:
             raise ValueError("Unsupported model or mode")
         if type(self.monthly_usd) not in (int, float) or not 0 <= self.monthly_usd <= 100:
             raise ValueError("Budget must be between $0 and $100.")
         if type(self.scope) is not str or type(self.speak) is not bool or type(self.memory) is not bool or type(self.streaming) is not bool:
             raise ValueError("Invalid settings.")
+
+    @property
+    def active_model(self):
+        return self.local_model if self.provider=="ollama" else self.model if self.provider=="openai" else "Local commands only"
+
+    def can_reason(self,key=""):
+        return self.provider=="ollama" or (self.provider=="openai" and self.mode!="Offline" and bool(key))
 
     def save(self, path):
         self.validate()

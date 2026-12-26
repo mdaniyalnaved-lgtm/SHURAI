@@ -1,6 +1,6 @@
-# Actual test report — v0.1.1
+# Actual test report — v0.2.0
 
-Date: 2026-12-20. Linux execution host, Python 3.12.16. Windows-specific folder resolution and Explorer launch mocked in regressions. No live API key or Windows GUI available.
+Date: 2026-12-26. Linux execution host. No live Ollama model/GPU, Windows UI, or live OpenAI credentials were available.
 
 ## Automated test output
 Command: `python -m unittest discover -s tests -v`
@@ -66,15 +66,36 @@ test_cancelled_reminder (test_core.StorageTests.test_cancelled_reminder) ... ok
 test_memory_restart (test_core.StorageTests.test_memory_restart) ... ok
 test_reminders (test_core.StorageTests.test_reminders) ... ok
 test_task_recovery (test_core.StorageTests.test_task_recovery) ... ok
+test_bad_tool_argument_fails_closed (test_ollama.LocalTests.test_bad_tool_argument_fails_closed) ... ok
+test_cancel_before_request (test_ollama.LocalTests.test_cancel_before_request) ... ok
+test_commands_provider_no_model (test_ollama.LocalTests.test_commands_provider_no_model) ... ok
+test_conversation_cannot_call_tools (test_ollama.LocalTests.test_conversation_cannot_call_tools) ... ok
+test_default_migrates_paid_to_local (test_ollama.LocalTests.test_default_migrates_paid_to_local) ... ok
+test_denied_local_tool_cannot_write (test_ollama.LocalTests.test_denied_local_tool_cannot_write) ... ok
+test_local_model_rejects_cloud_tag (test_ollama.LocalTests.test_local_model_rejects_cloud_tag) ... ok
+test_local_test_connection (test_ollama.LocalTests.test_local_test_connection) ... ok
+test_local_tools_and_exact_approval (test_ollama.LocalTests.test_local_tools_and_exact_approval) ... ok
+test_missing_model_no_automatic_download_or_paid_fallback (test_ollama.LocalTests.test_missing_model_no_automatic_download_or_paid_fallback) ... ok
+test_network_refusal (test_ollama.LocalTests.test_network_refusal) ... ok
+test_nonstream_chat_no_key_no_cost (test_ollama.LocalTests.test_nonstream_chat_no_key_no_cost) ... ok
+test_offline_with_local_reasoning (test_ollama.LocalTests.test_offline_with_local_reasoning) ... ok
+test_research_does_not_call_paid_cloud (test_ollama.LocalTests.test_research_does_not_call_paid_cloud) ... ok
+test_stream_incomplete_no_tool_execution (test_ollama.LocalTests.test_stream_incomplete_no_tool_execution) ... ok
+test_streaming_accumulates_content_not_thinking (test_ollama.LocalTests.test_streaming_accumulates_content_not_thinking) ... ok
+test_text_model_blocks_vision (test_ollama.LocalTests.test_text_model_blocks_vision) ... ok
+test_token_limit_no_partial_tool (test_ollama.LocalTests.test_token_limit_no_partial_tool) ... ok
+test_unknown_tool_rejected (test_ollama.LocalTests.test_unknown_tool_rejected) ... ok
+test_vision_uses_local_image (test_ollama.LocalTests.test_vision_uses_local_image) ... ok
 
 ----------------------------------------------------------------------
-Ran 61 tests in 2.444s
+Ran 81 tests in 1.133s
 
 OK
 ```
 
-## Source checks
-Compile checks succeeded on Python 3.12 and system Python 3.13. Full dependency/runtime testing was performed on Python 3.12 only. Windows clean installation and 3.13 dependency resolution remain pending.
+## Verification boundaries
+81 tests cover 61 prior regressions and 20 local-provider regressions. Mocked native HTTP verifies local only endpoints, no authorization header, correct model selection, zero billing reservations, tool round-trips and denied actions, local vision, malformed/unfinished streams, cancellation, offline behavior and no paid fallback.
+Source compile check and dependency doctor succeeded. No live inference, GPU benchmark, Windows GUI rendering, physical screen capture, or full deployment test was performed.
 
 ## Environment check
 ```text
@@ -92,10 +113,10 @@ OK  pypdf
 OK  reportlab
 {
   "os": "Linux-6.18.64-x86_64-with-glibc2.41",
-  "cpu_percent": 1.4,
+  "cpu_percent": 0.0,
   "cpu_threads": 9,
-  "ram_percent": 7.0,
-  "ram_used_gb": 0.68,
+  "ram_percent": 7.4,
+  "ram_used_gb": 0.72,
   "ram_total_gb": 9.73,
   "disk_percent": 0.0,
   "disk_free_gb": 4.87,
@@ -107,6 +128,3 @@ OK  reportlab
 }
 Windows desktop, speech and Credential Manager checks require Windows.
 ```
-
-The 15 newly added regressions test user phrases, PDF grouping and protected-path exclusions, local scope/approval, denied launches, duplicate scanning, offline greetings, API test isolation, sanitized streaming and HTTP errors, failed responses, non-streaming requests, and settings compatibility. Previously implemented functionality is covered by 46 existing tests.
-The actual user API error cause cannot be confirmed from the previous generic message. Try test API, then disable Stream replies if the test succeeds but streaming fails.

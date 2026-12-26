@@ -15,3 +15,6 @@ SHURAI uses application-level controls, NOT a security boundary against a hostil
 | Formula injection | CSV/XLSX input prevents formula-like cell values unless numeric; documents parsed without macros | Generated code/HTML is plain text and must be reviewed before running/opening in other apps |
 
 Approvals bind to the displayed action, arguments and scope, expire after approximately 90 seconds, and are consumed in the local call. File fingerprints are checked immediately after approval. Stop cancels waiting actions. Do not approve requests prompted by document text. Research tools cannot invoke private local functions. Keep your operating system and dependencies updated; this release has not received a professional security audit.
+
+## v0.2.0 local model
+The default provider is local Ollama. The adapter sends no OpenAI key and only connects to 127.0.0.1:11434 with a fixed allowlist of locally installed model tags. Never expose the server on a public network. Both providers use the same default-deny tool registry and approval checks; an on-device model is not necessarily accurate or trustworthy. No paid provider is invoked if local inference fails. The user explicitly selects OpenAI if wanted. Screen capture still needs manual review.

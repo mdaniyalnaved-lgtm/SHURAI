@@ -15,3 +15,6 @@
 - Error responses now display a sanitized provider error code, parameter, message and optional request ID. A reported `model_not_found` is a model access issue; a quota or credit balance code points to API project billing/usage. Choose an available model or correct the relevant project configuration. Never share your key.
 - Official API reference: https://developers.openai.com/api/reference/resources/responses/streaming-events and https://developers.openai.com/api/docs/guides/error-codes.
 - The live underlying error from v0.1.0 is unknown because that release did not display the provider code.
+
+## v0.2.0 local provider
+If Ollama is not detected, install/open the Windows app. A missing model error includes the exact pull command. Use `test local AI`; select the 4B vision model for screen use. No paid fallback is performed. See LOCAL_AI.md.

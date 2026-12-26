@@ -1,4 +1,10 @@
 # Changelog
+## 0.2.0 — free local AI
+- Default to Ollama with fixed local model choices, including multimodal Qwen3-VL. No API key, no cloud quota and no paid fallback.
+- Local native chat adapter handles streaming, tool calling, tool result history and vision; existing approvals and limits retained.
+- Explicit provider choices, local connection test and model pull script. Existing v0.1.x settings migrate to the local provider.
+- 81 automated tests pass; real Ollama GPU/model and Windows UI verification pending.
+
 ## 0.1.1
 - Resolve explicit Downloads folder commands locally; find PDFs grouped by containing folders, open Explorer, and scan duplicates with exact approvals.
 - Add detailed redacted HTTP/streaming/failed-response diagnostics, standalone connection test, and non-streaming setting.

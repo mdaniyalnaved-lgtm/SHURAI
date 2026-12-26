@@ -5,5 +5,7 @@
   "mode": "Assist",
   "speak": false,
   "memory": true,
-  "streaming": true
+  "streaming": true,
+  "provider": "ollama",
+  "local_model": "qwen3-vl:4b-instruct"
 }

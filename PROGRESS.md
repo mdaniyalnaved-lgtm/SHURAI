@@ -11,3 +11,7 @@
 - Corrected local Downloads command routing, grouped PDF listing, exact named-folder access, API error diagnostics, and standalone non-streaming connection test.
 - Setup accepts Python 3.13 or 3.12 and reuses the existing venv.
 - All 61 regression/core tests passed on Linux; live OpenAI and real Windows folder launch still require target-side validation.
+
+## v0.2.0
+- Added local model adapter, default Ollama migration, vision and tool support, pricing isolation, install instructions.
+- 81 tests pass on Linux (61 prior + 20 local regressions); live Ollama, GPU and Windows GUI verification pending.

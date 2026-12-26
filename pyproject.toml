@@ -1,6 +1,6 @@
 [project]
 name = "shurai-desktop"
-version = "0.1.1"
+version = "0.2.0"
 description = "A scoped personal desktop assistant with local tools and OpenAI reasoning"
 requires-python = ">=3.12,<3.14"
 readme = "README.md"
