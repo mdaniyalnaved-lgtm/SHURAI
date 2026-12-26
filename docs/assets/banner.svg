@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="370" viewBox="0 0 1280 370" role="img" aria-labelledby="title desc">
+  <title id="title">SHURAI — Local-first desktop intelligence</title>
+  <desc id="desc">Dark navy banner with a turquoise orbital icon and SHURAI wordmark.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b1422"/><stop offset="1" stop-color="#101f30"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#6de2db" stop-opacity=".22"/><stop offset="1" stop-color="#6de2db" stop-opacity="0"/></radialGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9df8e8"/><stop offset="1" stop-color="#50a8fd"/></linearGradient>
+    <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" stroke="#b1c8de" stroke-opacity=".055" fill="none"/></pattern>
+  </defs>
+  <rect width="1280" height="370" rx="28" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1278" height="368" rx="27" stroke="#25394c" fill="url(#grid)"/>
+  <circle cx="1008" cy="184" r="200" fill="url(#halo)"/>
+  <g transform="translate(1008 184)" fill="none">
+    <circle r="139" stroke="#38566a" stroke-dasharray="2 11"/>
+    <circle r="112" stroke="#4c7489" stroke-width="1.4"/>
+    <circle r="80" stroke="#55788a" stroke-dasharray="10 6" stroke-width="1.7"/>
+    <ellipse rx="126" ry="51" transform="rotate(-33)" stroke="url(#orbit)" stroke-width="3"/>
+    <ellipse rx="123" ry="51" transform="rotate(33)" stroke="#76d4ef" stroke-opacity=".7" stroke-width="2.3"/>
+    <circle r="44" fill="#142b38" stroke="#6de2db" stroke-width="2"/>
+    <path d="M-17 -1 L0 -20 17 -1 0 20Z" fill="#6de2db"/>
+    <circle cx="104" cy="-65" r="6" fill="#a2f9e6"/>
+    <circle cx="-104" cy="65" r="4.5" fill="#50a8fd"/>
+    <circle cx="-108" cy="-48" r="4" fill="#6de2db"/>
+    <path d="M0 -153v13 M0 140v13 M-153 0h13 M140 0h13" stroke="#6de2db" stroke-width="2"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <rect x="56" y="43" width="211" height="34" rx="17" fill="#173542" stroke="#315d67"/>
+    <circle cx="76" cy="60" r="5" fill="#6de2db"/>
+    <text x="91" y="65" fill="#a8f0e6" font-size="13.4" font-weight="600" letter-spacing="2">LOCAL-FIRST AI</text>
+    <text x="53" y="177" fill="#e8f2fd" font-size="92" font-weight="760" letter-spacing="10">SHURAI</text>
+    <text x="59" y="222" fill="#6de2db" font-size="27" font-weight="600">Personal desktop intelligence</text>
+    <text x="60" y="270" fill="#a6b9ca" font-size="18.5">On-device reasoning. Approved tools. Your workspace.</text>
+    <path d="M60 303H710" stroke="#2b4658"/>
+    <text x="60" y="335" fill="#91a6bd" font-size="14" letter-spacing="2.5">PYTHON   /   OLLAMA   /   WINDOWS</text>
+    <text x="1221" y="335" text-anchor="end" fill="#91a6bd" font-size="14" letter-spacing="1.8">v0.2.1</text>
+  </g>
+</svg>

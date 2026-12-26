@@ -1,5 +1,15 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="SHURAI — local-first desktop intelligence" width="100%">
+</p>
+
 # SHURAI
-### Personal desktop intelligence · v0.2.1
+
+**Local-first desktop AI for Windows.** Python · Tkinter · Ollama · SQLite · MIT.
+
+[Latest release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/latest) ·
+[All releases](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases) ·
+[Installation](docs/INSTALLATION.md) · [Security model](docs/SECURITY.md)
+
 
 SHURAI is a Windows-first desktop assistant that combines free on-device Ollama natural-language reasoning with a local, approval-gated tool engine. It can run without an API key or cloud usage fee. OpenAI remains an explicit optional provider. This is a working source release, not a finished implementation of all 56 specification sections.
 
@@ -21,6 +31,23 @@ If Windows cannot launch the unsigned launcher, use **run_shurai.bat** from the 
 On a Windows development PC, double-click **build.bat**. It installs the builder, runs the test suite, freezes the application, and checks the frozen app. The intended output is **dist\SHURAI.exe**, which includes the Python runtime and app dependencies. That is the file to share with users if you want no Python installation or source folder. A GitHub Actions workflow is also provided for Windows builds. These build routes need a real Windows run before distributing their output.
 
 The local model is a separate optional download (approximately 3.3 GB for the recommended model). There are no per-request API fees with local Ollama. See [LOCAL_AI.md](docs/LOCAL_AI.md). OpenAI remains optional, separately billed and never selected automatically.
+
+## Architecture
+
+![SHURAI desktop interface, reasoning, approval gate and tool engine architecture](docs/assets/architecture.svg)
+
+SHURAI separates model reasoning from tool authority. Local file access and write operations are constrained by the selected workspace, tool registry, validation, and explicit approvals. The graphics above are original project branding and an architecture diagram, not screenshots of an executed Windows app.
+
+## Releases
+
+| Version | Highlights | Tests |
+|---|---|---|
+| [v0.2.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.1) | Windows launcher, standalone build recipe, Windows build workflow | 83 automated (Linux) |
+| [v0.2.0](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.0) | Free local Ollama API, local text and vision, explicit provider selection | 81 automated (Linux) |
+| [v0.1.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.1.1) | Downloads commands and PDF search; API diagnostics | 61 automated (Linux) |
+| [v0.1.0](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.1.0) | First working scoped desktop assistant source release | 46 automated (Linux) |
+
+The original ZIP packages are preserved as release archives. See [CHANGELOG.md](CHANGELOG.md) for changes and validation boundaries.
 
 ## What works in the current source
 - Native dark desktop interface with streamed assistant output, animated status orb, task journal, secure settings, telemetry, reminders, workflow editor and preference dashboard.

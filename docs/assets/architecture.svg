@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title desc">
+ <title id="title">SHURAI architecture and data flow</title>
+ <desc id="desc">The desktop GUI routes user instructions through an agent to local Ollama or deterministic commands. Proposed tools pass a policy and approval gate before performing local actions. SQLite records local state and journals.</desc>
+ <defs>
+  <marker id="arr" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4 0 8Z" fill="#6de2db"/></marker>
+  <marker id="arr2" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4 0 8Z" fill="#6c92b9"/></marker>
+ </defs>
+ <rect width="1200" height="460" rx="24" fill="#0b1422" stroke="#2a4054"/>
+ <g font-family="Inter,Segoe UI,Arial,sans-serif">
+ <text x="38" y="49" font-size="27" fill="#e5edf7" font-weight="700">How SHURAI works</text>
+ <text x="38" y="77" font-size="15.5" fill="#91a6bd">Language understanding is separate from tool authority.</text>
+ <g fill="#142335" stroke="#3c6074" stroke-width="1.3">
+  <rect x="38" y="142" width="180" height="116" rx="15"/>
+  <rect x="262" y="142" width="215" height="116" rx="15"/>
+  <rect x="520" y="119" width="255" height="162" rx="15" stroke="#6de2db"/>
+  <rect x="820" y="142" width="340" height="116" rx="15"/>
+  <rect x="262" y="316" width="215" height="91" rx="15"/>
+  <rect x="820" y="316" width="340" height="91" rx="15"/>
+ </g>
+ <g fill="#6de2db" font-size="13.2" font-weight="700" letter-spacing=".9">
+  <text x="55" y="170">INTERFACE</text><text x="279" y="170">REASONING</text><text x="537" y="148">APPROVAL GATE</text><text x="838" y="170">LOCAL TOOL ENGINE</text>
+  <text x="279" y="344">PROVIDERS</text><text x="838" y="344">LOCAL STATE</text>
+ </g>
+ <g fill="#e5edf7" font-size="15">
+ <text x="55" y="200">Tkinter desktop UI</text><text x="55" y="223">Prompt + mode</text><text x="55" y="244" fill="#91a6bd" font-size="12">User input / review</text>
+ <text x="279" y="200">Agent + tool registry</text><text x="279" y="223">Typed arguments</text><text x="279" y="244" fill="#91a6bd" font-size="12">Bounded context</text>
+ <text x="537" y="181">Scope validation</text><text x="537" y="205">Explicit user consent</text><text x="537" y="229">Execution and time limits</text><text x="537" y="256" fill="#91a6bd" font-size="12">Rejects disallowed requests</text>
+ <text x="838" y="200">Files · documents · system telemetry</text><text x="838" y="224">Workflows · reminders · app launch</text><text x="838" y="244" fill="#91a6bd" font-size="12">Exact approved scope</text>
+ <text x="279" y="370">Ollama / local commands</text><text x="279" y="391" fill="#91a6bd" font-size="12">Optional cloud by selection</text>
+ <text x="838" y="371">SQLite + selected settings</text><text x="838" y="392" fill="#91a6bd" font-size="12">Task journal, memory, reminders, undo records</text>
+ </g>
+ <g fill="none" stroke="#6de2db" stroke-width="2" marker-end="url(#arr)">
+ <path d="M218 199H252"/><path d="M477 199H510"/><path d="M775 199H810"/>
+ </g>
+ <g fill="none" stroke="#6c92b9" stroke-width="2" marker-end="url(#arr2)">
+ <path d="M370 258V306"/><path d="M990 258V306"/>
+ </g>
+ <text x="38" y="430" fill="#91a6bd" font-size="12">Architecture diagram · source implementation v0.2.1</text>
+ </g>
+</svg>
