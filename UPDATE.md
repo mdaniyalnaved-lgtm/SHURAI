@@ -1,3 +1,6 @@
+# Update to v0.2.1
+Close SHURAI, extract the new ZIP and copy the files into the existing app folder if desired. Retain any compatible .venv and your application data. Double-click SHURAI.exe (or run_shurai.bat). The first run uses your existing environment when possible. The default reasoning provider remains free local Ollama; the model is not bundled. For a standalone build see docs/PACKAGING.md.
+
 # Update from v0.1.x to v0.2.0
 1. Close SHURAI.
 2. Extract the new ZIP and copy the contents of its SHURAI folder over the existing project folder. Replace source files, but retain the existing .venv and application data.

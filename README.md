@@ -1,20 +1,26 @@
 # SHURAI
-### Personal desktop intelligence · v0.2.0
+### Personal desktop intelligence · v0.2.1
 
 SHURAI is a Windows-first desktop assistant that combines free on-device Ollama natural-language reasoning with a local, approval-gated tool engine. It can run without an API key or cloud usage fee. OpenAI remains an explicit optional provider. This is a working source release, not a finished implementation of all 56 specification sections.
 
 ## Update from v0.1.x
 See [UPDATE.md](UPDATE.md). Existing virtual environments and saved data can be reused.
 
-## Start here (Windows 11)
-1. Install 64-bit **Python 3.12 or 3.13** from https://www.python.org/downloads/ (include Tcl/Tk and the Python launcher).
-2. Extract this entire ZIP to a normal folder, e.g. Documents\SHURAI. Do not start the app inside the ZIP.
-3. Double-click **setup.bat** to create a virtual environment and install the dependencies. The environment check runs at the end.
-4. Double-click **start.bat**.
-5. Install/open [Ollama](https://ollama.com/download/windows), run `setup_local_ai.bat` or `ollama pull qwen3-vl:4b-instruct`, then choose provider ollama and that model in Settings. Choose a small test folder you own, and save.
-6. Try `system status`, then `find files about recursion` or `preview organization`. Start with copies of files. Type `test local AI`, then send a normal question in Assist or Offline mode.
+## Start here (Windows 11, x64)
 
-The app does not require administrator access. Local models have no per-request API fees; the one-time model download needs internet and inference uses your own hardware. See [LOCAL_AI.md](docs/LOCAL_AI.md). OpenAI remains optional, separately billed and never selected automatically.
+1. Extract the whole ZIP into a folder such as Documents\SHURAI.
+2. Double-click **SHURAI.exe**. This is a small native Windows launcher, not the standalone frozen application. Keep the files together.
+3. On first launch, approve the private environment setup if prompted. The launcher reuses an installed Python 3.12/3.13; if none is detected it offers the official Python 3.13 install through WinGet. Internet is needed on first setup. Subsequent launches reuse the environment.
+4. Local commands work without a model. For natural language, install/open [Ollama](https://ollama.com/download/windows), then run **setup_local_ai.bat** and approve the model download. In SHURAI Settings, select ollama and qwen3-vl:4b-instruct, choose a folder you own, and save.
+5. Try `system status`, then `test local AI`.
+
+If Windows cannot launch the unsigned launcher, use **run_shurai.bat** from the extracted folder instead. Do not disable Windows security protections. The launcher was cross-compiled and inspected on Linux; actual Windows launch and first-run setup have not yet been verified.
+
+### For distributing a single standalone file
+
+On a Windows development PC, double-click **build.bat**. It installs the builder, runs the test suite, freezes the application, and checks the frozen app. The intended output is **dist\SHURAI.exe**, which includes the Python runtime and app dependencies. That is the file to share with users if you want no Python installation or source folder. A GitHub Actions workflow is also provided for Windows builds. These build routes need a real Windows run before distributing their output.
+
+The local model is a separate optional download (approximately 3.3 GB for the recommended model). There are no per-request API fees with local Ollama. See [LOCAL_AI.md](docs/LOCAL_AI.md). OpenAI remains optional, separately billed and never selected automatically.
 
 ## What works in the current source
 - Native dark desktop interface with streamed assistant output, animated status orb, task journal, secure settings, telemetry, reminders, workflow editor and preference dashboard.
@@ -50,7 +56,7 @@ The app does not require administrator access. Local models have no per-request 
 Use the **Screen** button to capture and review a screenshot or crop before uploading. Use **Mic** to dictate locally into the input box, then review and send. Use **Workflows** for a saved bounded set of steps. Use STOP or Ctrl+Esc while SHURAI has focus to cancel the current task. Already completed actions are not automatically undone.
 
 ## Test and build
-`run_tests.bat` runs the unittest suite. `build.bat` is a Windows-only optional PyInstaller recipe, not a delivered executable or verified installer. See [installation](docs/INSTALLATION.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [troubleshooting](docs/TROUBLESHOOTING.md), [requirements matrix](REQUIREMENTS_MATRIX.md), and [actual test report](TEST_REPORT.md).
+`run_tests.bat` runs the unittest suite. `build.bat` is a Windows-only standalone PyInstaller builder. The included native launcher is not a frozen application. See [packaging](docs/PACKAGING.md). See [installation](docs/INSTALLATION.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [troubleshooting](docs/TROUBLESHOOTING.md), [requirements matrix](REQUIREMENTS_MATRIX.md), and [actual test report](TEST_REPORT.md).
 
 ## Release boundaries
 All automated tests were run on Linux; Windows integrations and GUI behavior still need manual smoke testing. Ollama and OpenAI API calls were tested using mocked HTTP, not a live model or live key. The application deliberately does not perform unrestricted computer control, shell execution, password extraction, account automation, arbitrary downloads, background surveillance, or security/parental-control bypass. This is a bounded productivity assistant, not an OS sandbox or production security guarantee.

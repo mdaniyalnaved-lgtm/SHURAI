@@ -1,19 +1,20 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-  echo Run setup.bat first.
-  pause
-  exit /b 1
-)
-".venv\Scripts\python.exe" -m pip install pyinstaller==6.12.0
+echo SHURAI - build a portable standalone Windows executable
+echo This is for the developer, not required for normal launcher use.
+call "packaging\bootstrap.bat"
+if errorlevel 2 exit /b 0
 if errorlevel 1 goto fail
-".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onedir --windowed --name SHURAI --collect-submodules keyring --collect-all docx --collect-all pptx --collect-all openpyxl --collect-all reportlab --collect-all pypdf launch_shurai.py
+call "packaging\build_app.bat"
 if errorlevel 1 goto fail
-echo Build created at dist\SHURAI\SHURAI.exe. Keep the whole directory. Test it on Windows.
+echo.
+echo Standalone built: dist\SHURAI.exe
+echo It includes Python and dependencies. Copy that EXE to other x64 Windows PCs.
+echo Ollama and a model are still optional separate downloads.
 pause
 exit /b 0
 :fail
-echo Packaging failed. Use start.bat or inspect the error above.
+echo Build or smoke test failed. Read the messages above.
 pause
 exit /b 1

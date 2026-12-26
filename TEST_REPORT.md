@@ -1,9 +1,11 @@
-# Actual test report — v0.2.0
+# Actual test report — v0.2.1
 
-Date: 2026-12-26. Linux execution host. No live Ollama model/GPU, Windows UI, or live OpenAI credentials were available.
+Python 3.12.16, Linux, 2026-12-26. Windows GUI/installer, PyInstaller standalone, real Ollama and OpenAI have not been executed.
 
-## Automated test output
-Command: `python -m unittest discover -s tests -v`
+## Automated regression suite
+
+Command: python -m unittest discover -s tests -v
+
 ```text
 test_analysis_csv (test_core.AdvancedTests.test_analysis_csv) ... ok
 test_recent (test_core.AdvancedTests.test_recent) ... ok
@@ -86,45 +88,15 @@ test_text_model_blocks_vision (test_ollama.LocalTests.test_text_model_blocks_vis
 test_token_limit_no_partial_tool (test_ollama.LocalTests.test_token_limit_no_partial_tool) ... ok
 test_unknown_tool_rejected (test_ollama.LocalTests.test_unknown_tool_rejected) ... ok
 test_vision_uses_local_image (test_ollama.LocalTests.test_vision_uses_local_image) ... ok
+test_required_distribution_files (test_packaging.NativeLauncherTests.test_required_distribution_files) ... ok
+test_windows_x64_gui_launcher (test_packaging.NativeLauncherTests.test_windows_x64_gui_launcher) ... ok
 
 ----------------------------------------------------------------------
-Ran 81 tests in 1.133s
+Ran 83 tests in 1.123s
 
 OK
 ```
 
-## Verification boundaries
-81 tests cover 61 prior regressions and 20 local-provider regressions. Mocked native HTTP verifies local only endpoints, no authorization header, correct model selection, zero billing reservations, tool round-trips and denied actions, local vision, malformed/unfinished streams, cancellation, offline behavior and no paid fallback.
-Source compile check and dependency doctor succeeded. No live inference, GPU benchmark, Windows GUI rendering, physical screen capture, or full deployment test was performed.
+## Packaging
 
-## Environment check
-```text
-SHURAI environment check
-Linux-6.18.64-x86_64-with-glibc2.41
-3.12.16 (main, Dec  8 2026, 22:30:23) [Clang 23.1.3 ]
-OK  tkinter
-OK  httpx
-OK  psutil
-OK  PIL
-OK  docx
-OK  pptx
-OK  openpyxl
-OK  pypdf
-OK  reportlab
-{
-  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
-  "cpu_percent": 0.0,
-  "cpu_threads": 9,
-  "ram_percent": 7.4,
-  "ram_used_gb": 0.72,
-  "ram_total_gb": 9.73,
-  "disk_percent": 0.0,
-  "disk_free_gb": 4.87,
-  "battery_percent": null,
-  "plugged_in": null,
-  "network_sent_mb": 0.0,
-  "network_received_mb": 0.0,
-  "gpu": "Unavailable (NVIDIA driver or nvidia-smi missing)"
-}
-Windows desktop, speech and Credential Manager checks require Windows.
-```
+Native launcher cross-compiled on Linux; PE32+ x64 GUI and Windows imports statically inspected. The supplied workflow and PyInstaller recipe require a Windows run.

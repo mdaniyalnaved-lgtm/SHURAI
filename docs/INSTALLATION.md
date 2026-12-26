@@ -1,18 +1,11 @@
 # Installation and first run
-## Windows 11
-- Install official CPython 3.12 or 3.13 (64-bit). Ensure Tcl/Tk and the py launcher are installed.
-- Extract the source archive. Open the extracted SHURAI folder. Run setup.bat, then start.bat. Internet is required during package installation.
-- Setup installs in .venv; no administrator privileges or system-wide Python packages.
-- For manual use from a command prompt in the folder:
-  ```bat
-  py -3.12 -m venv .venv
-  .venv\Scripts\python.exe -m pip install -r requirements.txt
-  .venv\Scripts\python.exe -m shurai --doctor
-  .venv\Scripts\python.exe -m shurai
-  ```
-- The setup script now tries Python 3.13 then 3.12 for a new environment; an existing environment is reused. Windows wheel and clean installation verification are pending. The full dependency suite was tested on Python 3.12; Python 3.13 source compilation only. Package pins reflect the Linux development environment; keyring dependency is Windows-specific. Do not blindly relax all pins.
-- You can create a normal Windows shortcut to start.bat by right-clicking it > Show more options > Send to > Desktop (create shortcut). No automatic startup is configured.
-- Optional: run build.bat to attempt a folder-based PyInstaller build. Launch dist\SHURAI\SHURAI.exe; retain accompanying files. This recipe has not been Windows-tested.
+## Windows 11 (x64)
+- Extract the complete ZIP. Double-click SHURAI.exe. It launches the included setup/start script using the Windows shell.
+- The first launch uses an existing compatible Python environment if possible. Otherwise, it asks permission to set up dependencies. If Python 3.12 or 3.13 x64 is absent, it explicitly offers to install official Python 3.13 through WinGet; you can decline. WinGet may ask for additional confirmation.
+- Install packages into the local .venv folder (or .venv-shurai when an older environment is incompatible). A working environment is reused. The launcher does not delete an old environment, modify application data, activate an API key, or automatically download any AI model.
+- For manual setup, run setup.bat, then run_shurai.bat. No admin access is requested by SHURAI. If Python installation is blocked on your device, use the normal supported installation process rather than circumventing device restrictions.
+- The native launcher is unsigned and has not been run on Windows here. If Windows blocks the executable, keep its protections enabled; use the readable run_shurai.bat alternative or build the app from source on Windows.
+- To make a single portable executable, run build.bat **on Windows**. The intended artifact is dist\SHURAI.exe. The top-level SHURAI.exe is only the setup/start launcher and is not the portable frozen application. See [PACKAGING.md](PACKAGING.md).
 ## Recommended free local AI setup
 See [LOCAL_AI.md](LOCAL_AI.md). Install and open Ollama, run `ollama pull qwen3-vl:4b-instruct`, select ollama in Settings, save and type `test local AI`. No OpenAI API key is needed.
 

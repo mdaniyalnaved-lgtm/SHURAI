@@ -15,3 +15,7 @@
 ## v0.2.0
 - Added local model adapter, default Ollama migration, vision and tool support, pricing isolation, install instructions.
 - 81 tests pass on Linux (61 prior + 20 local regressions); live Ollama, GPU and Windows GUI verification pending.
+
+## v0.2.1
+- Built and statically inspected the native x64 Windows launcher with the available GNU toolchain on Linux, added first-run setup, and provided a self-contained Windows build workflow.
+- 83 tests passed (81 existing plus 2 static packaging checks). No native Windows or Ollama environment available for execution; standalone executable has not been produced.

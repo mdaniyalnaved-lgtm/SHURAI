@@ -1,4 +1,9 @@
 # Changelog
+## 0.2.1
+- Add a native Windows x64 launcher for one-click setup and launch. First-run setup is consent-based, supports Python 3.12/3.13, and offers official Python through WinGet if required.
+- Add single-file PyInstaller build and a Windows GitHub Actions workflow with tests and a frozen Tkinter smoke check.
+- Native launcher PE format/imports validated on Linux; Windows runtime, standalone build, and model download still require Windows verification. All 83 automated tests pass (81 existing plus 2 packaging checks).
+
 ## 0.2.0 — free local AI
 - Default to Ollama with fixed local model choices, including multimodal Qwen3-VL. No API key, no cloud quota and no paid fallback.
 - Local native chat adapter handles streaming, tool calling, tool result history and vision; existing approvals and limits retained.

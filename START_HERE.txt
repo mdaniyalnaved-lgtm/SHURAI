@@ -1,0 +1,18 @@
+SHURAI v0.2.1 — Windows 11 x64
+
+1. Extract ALL files in this archive.
+2. Double-click SHURAI.exe.
+3. On the first launch, approve setup if needed.
+4. For free local AI, install Ollama from https://ollama.com/download/windows
+   and double-click setup_local_ai.bat. This model download is about 3.3 GB.
+
+SHURAI.exe in this folder is the native setup/launch shortcut. It uses
+the source and supporting scripts alongside it. No paid API key is needed.
+
+For a true single-file app with no Python installation for end users:
+double-click build.bat on a Windows development computer. After a successful
+build and smoke test, distribute dist\SHURAI.exe, not the launcher.
+
+The launcher is unsigned and has been statically checked, not run on Windows.
+If it does not launch, use run_shurai.bat. Do not disable security protections.
+See docs/PACKAGING.md for details.
