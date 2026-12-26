@@ -254,4 +254,107 @@ class AdvancedTests(Base):
         from shurai.workflows import validate_steps
         with self.assertRaises(Denied):validate_steps([{"tool":"shell","args":{}}],self.registry())
 
+
+class DownloadsAndApiRegressionTests(Base):
+    def make_agent(self,scope="",mode="Assist",key="fake",provider_factory=None,approve=None):
+        def reject_cloud(*args,**kwargs):
+            self.fail("Unexpected cloud connection for local command")
+        return Agent(self.store,Settings(scope=scope,mode=mode),key,approve or self.approve,self.stop,lambda *x:None,provider_factory or reject_cloud)
+    def test_pdf_user_phrase_local_and_grouped(self):
+        (self.root/"lecture.PDF").write_bytes(b"not parsed")
+        nested=self.root/"semester 1";nested.mkdir();(nested/"chemistry.pdf").write_bytes(b"not parsed")
+        (self.root/"not-pdf.txt").write_text("x")
+        with patch("shurai.system.downloads_folder",return_value=self.root):
+            result=self.make_agent().run("gimme all the pdf folders in downloads")
+        self.assertIn("Found 2 PDF file(s) in 2 folder(s)",result)
+        self.assertIn("semester 1/chemistry.pdf",result)
+        self.assertNotIn("not-pdf.txt",result)
+        self.assertEqual(self.approvals[0][1]["scope"],str(self.root))
+        self.assertNotIn("disclosure",self.approvals[0][1])
+    def test_open_downloads_no_cloud(self):
+        with patch("shurai.system.downloads_folder",return_value=self.root),patch("shurai.system.open_folder",return_value={"folder":str(self.root),"status":"OS launch accepted"}) as launch:
+            result=self.make_agent().run("open downloads folder")
+        launch.assert_called_once_with(self.root)
+        self.assertIn("Requested File Explorer",result)
+        self.assertEqual(self.approvals[0][1]["details"]["folder"],str(self.root))
+    def test_deny_downloads_launch(self):
+        with patch("shurai.system.downloads_folder",return_value=self.root),patch("shurai.system.open_folder") as launch:
+            result=self.make_agent(approve=lambda *a:False).run("open downloads folder")
+        launch.assert_not_called();self.assertIn("Not approved",result)
+    def test_downloads_duplicates_with_empty_scope(self):
+        for n in ("a.txt","b.txt"):(self.root/n).write_text("duplicate")
+        with patch("shurai.system.downloads_folder",return_value=self.root):
+            result=self.make_agent().run("find duplicates")
+        self.assertIn("a.txt",result);self.assertIn("b.txt",result)
+        self.assertEqual(self.approvals[0][1]["scope"],str(self.root))
+    def test_organize_wrong_scope_rejected(self):
+        other=self.base/"other";other.mkdir();(self.root/"a.pdf").write_bytes(b"sample")
+        with patch("shurai.system.downloads_folder",return_value=self.root):
+            result=self.make_agent(scope=str(other)).run("organize my downloads")
+        self.assertIn("Select Downloads",result);self.assertTrue((self.root/"a.pdf").exists())
+        self.assertFalse(self.approvals)
+    def test_pdf_excludes_sensitive_and_linked(self):
+        (self.root/"secret.pdf").write_bytes(b"x")
+        (self.root/"safe.pdf").write_bytes(b"y")
+        outside=self.base/"outside.pdf";outside.write_bytes(b"z")
+        try:(self.root/"link.pdf").symlink_to(outside)
+        except OSError:pass
+        result=files.list_pdf_files(self.root,self.stop)
+        self.assertEqual(result["matches"],["safe.pdf"])
+    def test_offline_greeting(self):
+        self.assertIn("Hello",self.make_agent(mode="Offline",key="").run("hello"))
+    def test_close_ambiguous_pdf_query_not_routed(self):
+        self.assertIsNone(local_intent("show me how PDFs work"))
+    def test_minimal_test_api(self):
+        class TestProvider:
+            def __init__(self,*args):pass
+            def request(self,items,tools,**kwargs):
+                assert items==[{"role":"user","content":"Reply with CONNECTION_OK."}]
+                assert tools==[]
+                assert kwargs["streaming"] is False
+                return {"output":[{"type":"message","content":[{"type":"output_text","text":"CONNECTION_OK"}]}]}
+            def close(self):pass
+        result=self.make_agent(provider_factory=TestProvider).run("test API",history=[("user","private history")])
+        self.assertIn("API connection test succeeded",result)
+    def test_stream_error_details_and_key_redaction(self):
+        ev={"type":"error","code":"insufficient_quota","message":"Quota exceeded for placeholder"}
+        client=httpx.Client(transport=httpx.MockTransport(lambda req:httpx.Response(200,text="data: "+json.dumps(ev),headers={"x-request-id":"req_test"})))
+        self.addCleanup(client.close)
+        p=OpenAI("placeholder",Settings(),self.store,self.stop,client)
+        with self.assertRaises(ProviderError) as error:
+            p.request([{"role":"user","content":"Hi"}])
+        self.assertIn("insufficient_quota",str(error.exception));self.assertIn("credit balance",str(error.exception))
+        self.assertNotIn("placeholder",str(error.exception));self.assertIn("req_test",str(error.exception))
+    def test_http_error_model_not_found(self):
+        client=httpx.Client(transport=httpx.MockTransport(lambda req:httpx.Response(404,json={"error":{"code":"model_not_found","message":"Model not available"}})))
+        self.addCleanup(client.close)
+        p=OpenAI("placeholder",Settings(),self.store,self.stop,client)
+        with self.assertRaisesRegex(ProviderError,"model_not_found"):
+            p.request([{"role":"user","content":"Hi"}])
+    def test_completed_failed_diagnostic(self):
+        event={"type":"response.failed","response":{"status":"failed","error":{"code":"server_error","message":"Model failed"}}}
+        client=httpx.Client(transport=httpx.MockTransport(lambda req:httpx.Response(200,text="data: "+json.dumps(event))))
+        self.addCleanup(client.close)
+        p=OpenAI("placeholder",Settings(),self.store,self.stop,client)
+        with self.assertRaisesRegex(ProviderError,"server_error"):
+            p.request([{"role":"user","content":"Hi"}])
+    def test_nonstreaming_response(self):
+        def handle(req):
+            body=json.loads(req.content);self.assertFalse(body["stream"]);self.assertNotIn("tools",body)
+            return httpx.Response(200,json={"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"CONNECTION_OK"}]}],"usage":{"input_tokens":50,"output_tokens":10}})
+        client=httpx.Client(transport=httpx.MockTransport(handle));self.addCleanup(client.close)
+        p=OpenAI("placeholder",Settings(streaming=False),self.store,self.stop,client)
+        result=p.request([{"role":"user","content":"Check connectivity"}])
+        self.assertEqual(extract_text(result),"CONNECTION_OK")
+    def test_previous_settings_upgrade(self):
+        path=self.base/"old_settings.json"
+        path.write_text(json.dumps({"model":"gpt-6.1-terra","scope":str(self.root),"mode":"Assist","monthly_usd":2}))
+        old=Settings.load(path)
+        self.assertTrue(old.streaming);self.assertEqual(old.scope,str(self.root));self.assertEqual(old.monthly_usd,2)
+    def test_scan_approval_declined(self):
+        (self.root/"lecture.pdf").write_text("file")
+        with patch("shurai.system.downloads_folder",return_value=self.root):
+            result=self.make_agent(approve=lambda *a:False).run("list PDFs in downloads")
+        self.assertIn("Not approved",result);self.assertNotIn("lecture.pdf",result)
+
 if __name__=="__main__":unittest.main()

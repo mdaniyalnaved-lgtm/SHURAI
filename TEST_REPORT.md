@@ -1,10 +1,9 @@
-# Actual test report
+# Actual test report — v0.1.1
 
-Date: 2026-12-20. Execution host: Linux, Python 3.12.16; no desktop display, Windows machine, microphone, or authorized OpenAI key available.
+Date: 2026-12-20. Linux execution host, Python 3.12.16. Windows-specific folder resolution and Explorer launch mocked in regressions. No live API key or Windows GUI available.
 
-## Automated tests
+## Automated test output
 Command: `python -m unittest discover -s tests -v`
-
 ```text
 test_analysis_csv (test_core.AdvancedTests.test_analysis_csv) ... ok
 test_recent (test_core.AdvancedTests.test_recent) ... ok
@@ -20,6 +19,21 @@ test_config_recovery (test_core.ConfigTests.test_config_recovery) ... ok
 test_invalid_budget (test_core.ConfigTests.test_invalid_budget) ... ok
 test_invalid_mode (test_core.ConfigTests.test_invalid_mode) ... ok
 test_secrets_session (test_core.ConfigTests.test_secrets_session) ... ok
+test_close_ambiguous_pdf_query_not_routed (test_core.DownloadsAndApiRegressionTests.test_close_ambiguous_pdf_query_not_routed) ... ok
+test_completed_failed_diagnostic (test_core.DownloadsAndApiRegressionTests.test_completed_failed_diagnostic) ... ok
+test_deny_downloads_launch (test_core.DownloadsAndApiRegressionTests.test_deny_downloads_launch) ... ok
+test_downloads_duplicates_with_empty_scope (test_core.DownloadsAndApiRegressionTests.test_downloads_duplicates_with_empty_scope) ... ok
+test_http_error_model_not_found (test_core.DownloadsAndApiRegressionTests.test_http_error_model_not_found) ... ok
+test_minimal_test_api (test_core.DownloadsAndApiRegressionTests.test_minimal_test_api) ... ok
+test_nonstreaming_response (test_core.DownloadsAndApiRegressionTests.test_nonstreaming_response) ... ok
+test_offline_greeting (test_core.DownloadsAndApiRegressionTests.test_offline_greeting) ... ok
+test_open_downloads_no_cloud (test_core.DownloadsAndApiRegressionTests.test_open_downloads_no_cloud) ... ok
+test_organize_wrong_scope_rejected (test_core.DownloadsAndApiRegressionTests.test_organize_wrong_scope_rejected) ... ok
+test_pdf_excludes_sensitive_and_linked (test_core.DownloadsAndApiRegressionTests.test_pdf_excludes_sensitive_and_linked) ... ok
+test_pdf_user_phrase_local_and_grouped (test_core.DownloadsAndApiRegressionTests.test_pdf_user_phrase_local_and_grouped) ... ok
+test_previous_settings_upgrade (test_core.DownloadsAndApiRegressionTests.test_previous_settings_upgrade) ... ok
+test_scan_approval_declined (test_core.DownloadsAndApiRegressionTests.test_scan_approval_declined) ... ok
+test_stream_error_details_and_key_redaction (test_core.DownloadsAndApiRegressionTests.test_stream_error_details_and_key_redaction) ... ok
 test_changed_since_approval (test_core.FileTests.test_changed_since_approval) ... ok
 test_collision (test_core.FileTests.test_collision) ... ok
 test_document_formats (test_core.FileTests.test_document_formats) ... ok
@@ -54,16 +68,15 @@ test_reminders (test_core.StorageTests.test_reminders) ... ok
 test_task_recovery (test_core.StorageTests.test_task_recovery) ... ok
 
 ----------------------------------------------------------------------
-Ran 46 tests in 3.954s
+Ran 61 tests in 2.444s
 
 OK
 ```
 
-Compile check: `python -m compileall -q shurai tests` succeeded.
+## Source checks
+Compile checks succeeded on Python 3.12 and system Python 3.13. Full dependency/runtime testing was performed on Python 3.12 only. Windows clean installation and 3.13 dependency resolution remain pending.
 
 ## Environment check
-Command: `python -m shurai --doctor`
-
 ```text
 SHURAI environment check
 Linux-6.18.64-x86_64-with-glibc2.41
@@ -79,10 +92,10 @@ OK  pypdf
 OK  reportlab
 {
   "os": "Linux-6.18.64-x86_64-with-glibc2.41",
-  "cpu_percent": 0.7,
+  "cpu_percent": 1.4,
   "cpu_threads": 9,
-  "ram_percent": 6.4,
-  "ram_used_gb": 0.63,
+  "ram_percent": 7.0,
+  "ram_used_gb": 0.68,
   "ram_total_gb": 9.73,
   "disk_percent": 0.0,
   "disk_free_gb": 4.87,
@@ -95,18 +108,5 @@ OK  reportlab
 Windows desktop, speech and Credential Manager checks require Windows.
 ```
 
-Observed remediation: initial diagnostics test failed on a Linux host without /sys/class/power_supply. Battery/network sensing now gracefully degrades; full suite rerun successfully.
-
-## Verification boundaries
-- Local automated tests exercise configuration, scopes and link escapes, strict arguments, denied/expired approvals, cancellation, offline flows, file collisions, document read/write, reversible organization, workflow and dataset operations, memory/reminders, billing estimates, and mocked API SSE/error flows.
-- Actual document output was reopened by the relevant libraries; no visual inspection of generated PDF/slides was conducted.
-- No live API call, Windows clean installation, Windows app launch, microphone/speaker test, screen capture, GUI render or packaging test was claimed. No real API spend occurred.
-- The doctor output measures the development host only, not the target RTX 4060 laptop.
-
-## Manual Windows smoke-test checklist
-1. Setup from extracted ZIP in a folder with spaces and non-ASCII names; run doctor and tests.
-2. Launch GUI and verify navigation, resizing, keyboard focus, approval and stop controls.
-3. Choose a test folder; create, search, preview/move and undo a batch of sample documents.
-4. Check credential manager save/remove, valid and invalid API key handling and a low-cost request.
-5. Check speech missing-device handling, local dictation, synthesis/stop, and screen screenshot crop.
-6. Check app launching, NVIDIA telemetry and optional PyInstaller build on Windows.
+The 15 newly added regressions test user phrases, PDF grouping and protected-path exclusions, local scope/approval, denied launches, duplicate scanning, offline greetings, API test isolation, sanitized streaming and HTTP errors, failed responses, non-streaming requests, and settings compatibility. Previously implemented functionality is covered by 46 existing tests.
+The actual user API error cause cannot be confirmed from the previous generic message. Try test API, then disable Stream replies if the test succeeds but streaming fails.

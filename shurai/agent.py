@@ -1,20 +1,33 @@
 from __future__ import annotations
 import json,re,uuid,time
-from .policy import ApprovalBroker,check_cancel,Denied,Cancelled,redact,looks_secret
+from .policy import ApprovalBroker,check_cancel,Denied,Cancelled,redact,looks_secret,root_path
 from .tools import Registry
 from .provider import OpenAI,extract_text,ProviderError
+from . import system
 
 def local_intent(text):
     t=text.strip()
     t=re.sub(r"^(?:hey\s+)?shurai[,:]?\s+","",t,flags=re.I)
     low=t.casefold().rstrip("?.!")
+    if low in ("test api","test openai","test api connection","check api connection"):return "test_api",{}
+    if re.fullmatch(r"open (?:my |the )?downloads(?: folder| directory)?",low):
+        return "open_downloads",{}
+    if re.fullmatch(r"open (?:my |the |selected |permitted )?(?:folder|workspace)",low):
+        return "open_local_folder",{}
+    # Natural local filename queries keep private filesystem data off the cloud.
+    if re.search(r"\bpdfs?\b",low) and re.match(r"^(?:gimme|give me|show me|show|list|find|locate|get me|what)\b",low) and (re.search(r"\bdownloads\b",low) or re.fullmatch(r"(?:gimme|give me|show me|show|list|find|locate|get me) (?:all |the |my )*(?:pdfs?|pdf (?:files|folders))(?: in (?:my |the |selected )?(?:folder|workspace))?",low)):
+        return ("downloads_pdfs" if re.search(r"\bdownloads\b",low) else "list_pdf_files"),{}
+    if re.fullmatch(r"(?:find|check|show|list) (?:all )?duplicates?(?: files)? (?:in|from) (?:my |the )?downloads(?: folder)?",low):
+        return "downloads_duplicates",{}
     if low in ("system status","diagnostics","check my system","how much ram do i have","how much storage do i have left","show system stats","system stats"):
         return "system_status",{}
     if low in ("top processes","what is consuming my ram","what's consuming all my ram","show memory usage"):
         return "top_memory_apps",{}
     if low in ("find duplicates","find duplicate files","check duplicates"):return "find_duplicates",{}
-    if low in ("preview organization","preview downloads","preview organize folder"):return "preview_organization",{}
-    if low in ("organize folder","organize my downloads","organize my folder","organize downloads"):return "organize_folder",{}
+    if low=="preview downloads":return "downloads_preview",{}
+    if low in ("preview organization","preview organize folder"):return "preview_organization",{}
+    if low in ("organize my downloads","organize downloads"):return "downloads_organize",{}
+    if low in ("organize folder","organize my folder"):return "organize_folder",{}
     m=re.fullmatch(r"undo(?: organization)?\s+([0-9a-f]{12})",low)
     if m:return "undo_organization",{"undo_id":m[1]}
     m=re.fullmatch(r"open\s+(notepad|calculator|explorer|paint|vs code|vscode)",low)
@@ -38,6 +51,13 @@ def format_local(name,result):
     if name=="system_status":
         return f"CPU: {result['cpu_percent']}%\nRAM: {result['ram_used_gb']} / {result['ram_total_gb']} GB ({result['ram_percent']}%)\nFree storage: {result['disk_free_gb']} GB\nBattery: {result['battery_percent']}%\nGPU: {result['gpu']}"
     if name=="top_memory_apps":return "\n".join(f"{r['name']}: {r['ram_mb']} MB" for r in result)
+    if name=="list_pdf_files":
+        total=result["total_found"]
+        if not total:return "No PDF files found in the scanned folder. "+result["note"]
+        grouped="\n".join(f"• {r['path']} ({r['count']} PDF{'s' if r['count']!=1 else ''})" for r in result["folders"])
+        paths="\n".join("• "+p for p in result["matches"])
+        return f"Found {total} PDF file(s) in {result['folder_count']} folder(s).\n\nFolders containing PDFs:\n{grouped}\n\nPDF files:\n{paths}\n\n"+result["note"]
+    if name=="open_local_folder":return f"Requested File Explorer to open {result['folder']}. {result['status']}"
     if name=="find_files":return ("\n".join(f"• {r['path']} ({r['bytes']} bytes)" for r in result["matches"]) or "No matches found.")+"\n"+result["note"]
     if name=="organize_folder":
         return f"Moved {result['moved']} files."+(f" Undo using: undo {result['undo_id']}" if "undo_id" in result else "")
@@ -62,13 +82,31 @@ class Agent:
             if looks_secret(prompt):raise Denied("Possible secret detected. Remove it from your request.")
             if len(prompt)>16000:raise Denied("Request too long; limit is 16,000 characters.")
             local=local_intent(prompt) if not research and not image and self.settings.mode!="Conversation" else None
-            if local:
-                name,args=local;reg=Registry(self.settings.scope,self.store,broker,self.stop,False,self.settings.memory)
+            if local and local[0]=="test_api":
+                if self.settings.mode=="Offline" or not self.key:
+                    raise Denied("Add your API key in Settings and use Assist mode before testing.")
+                provider=self.provider_factory(self.key,self.settings,self.store,self.stop)
+                self.emit("status","Testing API without tools or history")
+                response=provider.request([{"role":"user","content":"Reply with CONNECTION_OK."}],[],streaming=False)
+                reply="API connection test succeeded (non-streaming). Model: "+self.settings.model+"\n"+(extract_text(response) or "Response received.")
+            elif local:
+                name,args=local
+                scope=self.settings.scope
+                if name in ("open_downloads","downloads_pdfs","downloads_duplicates","downloads_preview","downloads_organize") or (name=="find_duplicates" and not scope):
+                    download_scope=str(system.downloads_folder())
+                    if name=="downloads_organize" and (not scope or str(root_path(scope))!=download_scope):
+                        raise Denied("Select Downloads as your permitted folder in Settings before organizing it.")
+                    scope=download_scope
+                    name={"open_downloads":"open_local_folder","downloads_pdfs":"list_pdf_files","downloads_duplicates":"find_duplicates","downloads_preview":"preview_organization","downloads_organize":"organize_folder"}.get(name,name)
+                reg=Registry(scope,self.store,broker,self.stop,False,self.settings.memory)
                 event("tool",name)
-                reply=format_local(name,reg.execute(name,args));event("verified",name)
+                value=reg.open_local_folder() if name=="open_local_folder" else reg.execute(name,args)
+                reply=format_local(name,value);event("verified",name)
             elif self.settings.mode=="Offline" or not self.key:
                 if research or image:raise Denied("This feature requires OpenAI and a non-offline mode.")
-                reply="Offline commands: system status; top processes; find files about recursion; find duplicates; preview organization; organize folder; open notepad; remember a preference; recall; remind me in 10 minutes to take a break. Add an API key for natural-language reasoning."
+                if prompt.strip().casefold().rstrip("!.") in ("hello","hi","hey","good morning","good evening"):
+                    reply="Hello. Local tools are ready. Try opening Downloads or checking your system."
+                else:reply="Offline commands: open downloads folder; list PDFs in downloads; find duplicates in downloads; system status; top processes; find files about recursion; find duplicates; preview organization; organize folder; open notepad; remember a preference; recall; remind me in 10 minutes to take a break. Add an API key for natural-language reasoning."
             else:
                 reg=Registry(self.settings.scope,self.store,broker,self.stop,True,self.settings.memory)
                 provider=self.provider_factory(self.key,self.settings,self.store,self.stop)

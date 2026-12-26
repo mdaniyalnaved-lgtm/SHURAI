@@ -56,3 +56,40 @@ def launch(name):
     rc=p.poll()
     if rc not in (None,0):raise RuntimeError("Application returned a nonzero exit code.")
     return {"application":name,"pid":p.pid,"status":"Launch accepted by OS; window visibility is not verified."}
+
+
+def downloads_folder():
+    """Resolve the OS Downloads known folder rather than guessing a username."""
+    from .policy import root_path
+    candidate=Path.home()/"Downloads"
+    if os.name=="nt":
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+        class GUID(ctypes.Structure):
+            _fields_=[("Data1",wintypes.DWORD),("Data2",wintypes.WORD),
+                      ("Data3",wintypes.WORD),("Data4",ctypes.c_ubyte*8)]
+        folder_id=GUID.from_buffer_copy(uuid.UUID("374de290-123f-4565-9164-39c4925e467b").bytes_le)
+        result=ctypes.c_wchar_p()
+        getter=ctypes.windll.shell32.SHGetKnownFolderPath
+        getter.argtypes=[ctypes.POINTER(GUID),wintypes.DWORD,wintypes.HANDLE,ctypes.POINTER(ctypes.c_wchar_p)]
+        getter.restype=ctypes.c_long
+        try:
+            if getter(ctypes.byref(folder_id),0,None,ctypes.byref(result))==0 and result.value:
+                candidate=Path(result.value)
+        finally:
+            if result:
+                free=ctypes.windll.ole32.CoTaskMemFree
+                free.argtypes=[ctypes.c_void_p];free.restype=None
+                free(ctypes.cast(result,ctypes.c_void_p))
+    try:return root_path(candidate)
+    except (OSError,RuntimeError) as e:
+        raise RuntimeError("Downloads folder is missing, redirected or protected. Choose a specific permitted folder in Settings.") from e
+
+def open_folder(root):
+    from .policy import root_path
+    path=root_path(root)
+    if os.name!="nt":raise RuntimeError("File Explorer launch is Windows-only.")
+    # Pass the validated directory as a path to an OS handler, not shell code.
+    os.startfile(str(path),"open")
+    return {"folder":str(path),"status":"Open request passed to Windows File Explorer. Window visibility is not verified."}

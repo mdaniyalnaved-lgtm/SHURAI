@@ -18,6 +18,7 @@ class Settings:
     mode: str = "Assist"
     speak: bool = False
     memory: bool = True
+    streaming: bool = True
 
     @classmethod
     def load(cls, path: Path):
@@ -35,7 +36,7 @@ class Settings:
             raise ValueError("Unsupported model or mode")
         if type(self.monthly_usd) not in (int, float) or not 0 <= self.monthly_usd <= 100:
             raise ValueError("Budget must be between $0 and $100.")
-        if type(self.scope) is not str or type(self.speak) is not bool or type(self.memory) is not bool:
+        if type(self.scope) is not str or type(self.speak) is not bool or type(self.memory) is not bool or type(self.streaming) is not bool:
             raise ValueError("Invalid settings.")
 
     def save(self, path):

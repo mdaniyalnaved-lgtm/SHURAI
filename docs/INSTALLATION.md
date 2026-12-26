@@ -1,6 +1,6 @@
 # Installation and first run
 ## Windows 11
-- Install official CPython 3.12 (64-bit). Ensure Tcl/Tk and the py launcher are installed.
+- Install official CPython 3.12 or 3.13 (64-bit). Ensure Tcl/Tk and the py launcher are installed.
 - Extract the source archive. Open the extracted SHURAI folder. Run setup.bat, then start.bat. Internet is required during package installation.
 - Setup installs in .venv; no administrator privileges or system-wide Python packages.
 - For manual use from a command prompt in the folder:
@@ -10,7 +10,7 @@
   .venv\Scripts\python.exe -m shurai --doctor
   .venv\Scripts\python.exe -m shurai
   ```
-- If your machine has a different Python version, install 3.12. Windows wheel and version resolution is pending manual verification. Package pins reflect the Linux development environment; keyring dependency is Windows-specific. Do not blindly relax all pins.
+- The setup script now tries Python 3.13 then 3.12 for a new environment; an existing environment is reused. Windows wheel and clean installation verification are pending. The full dependency suite was tested on Python 3.12; Python 3.13 source compilation only. Package pins reflect the Linux development environment; keyring dependency is Windows-specific. Do not blindly relax all pins.
 - You can create a normal Windows shortcut to start.bat by right-clicking it > Show more options > Send to > Desktop (create shortcut). No automatic startup is configured.
 - Optional: run build.bat to attempt a folder-based PyInstaller build. Launch dist\SHURAI\SHURAI.exe; retain accompanying files. This recipe has not been Windows-tested.
 ## First run

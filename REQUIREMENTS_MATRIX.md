@@ -1,4 +1,4 @@
-# Specification coverage — v0.1.0
+# Specification coverage — v0.1.1
 **V** = implemented, deterministic automated tests verified on Linux; **W** = implemented, Windows/live service or GUI verification pending; **P** = partial implementation with the remaining requirements deferred; **D** = deferred; **U** = intentionally unavailable. Broad specification sections may contain several independent requirements, so P indicates incomplete coverage rather than a passed acceptance test.
 
 | Spec section | Status | Source, coverage, limitations |
@@ -6,12 +6,12 @@
 | 1 Role/mission | P | Real application, not full production build |
 | 2 Target environment | W | Python/Tk for Windows 11; CPU/RAM/GPU diagnostics; no adaptive workload tuning |
 | 3 Core vision | P | Text, bounded tools, file/doc, research, voice/vision adapters; no full unrestricted desktop control |
-| 4 Intelligence | P | provider.py, agent.py: SSE, functions, models, cost, retry, vision; live API pending; no automatic provider routing or local LLM |
+| 4 Intelligence | P | provider.py, agent.py: SSE/non-streaming, diagnostic test, functions, models, cost, retry, vision; live API pending; no automatic provider routing or local LLM |
 | 5 Agent | V/P | agent.py, tests: bounded calls, approvals, effects, progress; single worker, no complex planner |
-| 6 Computer control | W/P | system.py fixed app launching; no generic arbitrary input, window manipulation or setting changes |
+| 6 Computer control | W/P | system.py fixed app and validated folder launching; no generic arbitrary input, window manipulation or setting changes |
 | 7 Screen awareness | W/P | media.py, ui.py: desktop capture/crop/vision; active-window/OCR/redaction automation deferred |
 | 8 Voice | W/P | media.py: local one-shot Windows dictation/synthesis, stop; no wake word, hands-free/realtime or device selectors |
-| 9 Files | V/P | files.py: search, text read, recent, duplicates, preview/move/undo; no deletion/extraction/semantic indexing |
+| 9 Files | V/P | files.py: search, PDF listing and grouping, named Downloads, text read, recent, duplicates, preview/move/undo; no deletion/extraction/semantic indexing |
 | 10 Browser | W/P | hosted web search/URLs, isolated research; no interactive or authenticated browser automation |
 | 11 Development | P | source/readme text generation and file read, safe VS Code launch; no arbitrary shell/install/test execution |
 | 12 Productivity | V | documents.py: generated formats tested for valid output; basic PDF Unicode and presentation design limitations |

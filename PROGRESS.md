@@ -6,3 +6,8 @@
 - Initial diagnostics test identified absence of battery sensor files on Linux; fixed graceful degradation.
 - All 46 deterministic automated tests pass; no Windows display/device or live OpenAI validation available.
 - Packaged source with Windows setup/start/test/build scripts. See REQUIREMENTS_MATRIX.md for outstanding backlog.
+
+## v0.1.1
+- Corrected local Downloads command routing, grouped PDF listing, exact named-folder access, API error diagnostics, and standalone non-streaming connection test.
+- Setup accepts Python 3.13 or 3.12 and reuses the existing venv.
+- All 61 regression/core tests passed on Linux; live OpenAI and real Windows folder launch still require target-side validation.

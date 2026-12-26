@@ -5,6 +5,7 @@ import threading, queue, time, json, math, os, datetime, sys
 from pathlib import Path
 from dataclasses import replace
 from .config import Settings, Secrets, data_dir, MODELS, MODES
+from . import __version__
 from .storage import Store
 from .agent import Agent,local_intent
 from .policy import root_path, redact, looks_secret
@@ -52,8 +53,8 @@ class App:
         self.style.configure("Horizontal.TProgressbar",background=ACCENT,troughcolor=FIELD,bordercolor=FIELD,lightcolor=ACCENT,darkcolor=ACCENT)
         self.shell();self.show("Assistant");self.poll();self.animate();self.refresh_top()
         if not self.secrets.get():
-            self.add_message("assistant","SHURAI is ready in local mode. Try “system status” or choose a folder in Settings. Add your OpenAI API key for natural-language intelligence.")
-        else:self.add_message("assistant","SHURAI is online-ready. Tell me what you would like to do.")
+            self.add_message("assistant","SHURAI is ready in local mode. Try “open downloads folder”, “list PDFs in downloads” or “system status”. Add an OpenAI API key for broader reasoning.")
+        else:self.add_message("assistant","SHURAI has an API key configured. Try “test API” to verify the connection, or use local commands.")
         self.root.after(1400,self.reminder_tick)
 
     def shell(self):
@@ -76,7 +77,7 @@ class App:
         label(foot,"EXECUTION MODE",9,MUTED,weight="bold").pack(anchor="w",pady=(0,7))
         self.modebox=ttk.Combobox(foot,textvariable=self.mode,values=MODES,state="readonly",width=14)
         self.modebox.pack(fill="x");self.modebox.bind("<<ComboboxSelected>>",self.change_mode)
-        label(foot,"v0.1.0  •  Local first",9,MUTED).pack(anchor="w",pady=(14,0))
+        label(foot,f"v{__version__}  •  Local first",9,MUTED).pack(anchor="w",pady=(14,0))
         self.body=frame(self.root,BG);self.body.grid(row=1,column=1,sticky="nsew",padx=(8,14),pady=(0,14))
     def change_mode(self,_=None):
         if self.running or self.capture_busy:
@@ -457,7 +458,7 @@ class App:
         self.page_header("Settings","Configure intelligence, scope and privacy. Changes apply to the next task.")
         pane=frame(self.body);pane.pack(fill="both",expand=True)
         model=tk.StringVar(value=self.settings.model);scope=tk.StringVar(value=self.settings.scope);cost=tk.StringVar(value=str(self.settings.monthly_usd))
-        key=tk.StringVar();persist=tk.BooleanVar(value=False);speech=tk.BooleanVar(value=self.settings.speak);memory=tk.BooleanVar(value=self.settings.memory)
+        key=tk.StringVar();persist=tk.BooleanVar(value=False);speech=tk.BooleanVar(value=self.settings.speak);memory=tk.BooleanVar(value=self.settings.memory);streaming=tk.BooleanVar(value=self.settings.streaming)
         def section(title,desc):
             label(pane,title,12,ACCENT,weight="bold").pack(anchor="w",padx=20,pady=(14,3))
             label(pane,desc,9,MUTED,wraplength=760,justify="left").pack(anchor="w",padx=20,pady=(0,7))
@@ -469,12 +470,17 @@ class App:
         r=section("Intelligence & spending","Estimates use listed model rates, not provider billing. Failed requests retain a reserve.")
         ttk.Combobox(r,textvariable=model,values=list(MODELS),state="readonly",width=24).pack(side="left")
         label(r,"   Monthly USD cap ",10,MUTED).pack(side="left");entry(r,cost,width=9).pack(side="left",ipady=5)
+        check(r,"Stream replies",streaming).pack(side="left",padx=8)
         r=section("Permitted folder","Choose a specific folder you own. SHURAI cannot access hidden, linked, system or credential paths.")
         e=entry(r,scope,width=55);e.pack(side="left",ipady=7,fill="x",expand=True)
         def browse():
             chosen=filedialog.askdirectory()
             if chosen:scope.set(chosen)
         button(r,"Browse",browse).pack(side="left",padx=8)
+        def choose_downloads():
+            try:scope.set(str(system.downloads_folder()))
+            except (RuntimeError,OSError) as e:messagebox.showwarning("Downloads",str(e))
+        button(r,"Downloads",choose_downloads).pack(side="left")
         r=section("Voice & memory","Local Windows voice output; microphone uses the installed speech recognizer. No continuous listening.")
         check(r,"Read assistant replies aloud",speech).pack(side="left")
         check(r,"Enable preference memory",memory).pack(side="left",padx=12)
@@ -487,15 +493,22 @@ class App:
             self.speak("SHURAI speech test. The voice system is ready.")
         button(r,"Forget API key",clear_key).pack(side="left")
         button(r,"Test speaker",test_voice).pack(side="left",padx=6)
+        def test_api():
+            if not self.secrets.get():
+                messagebox.showinfo("API","Save your API key in Settings first.");return
+            if not messagebox.askyesno("Test API","Send a minimal billed connectivity request using your saved model and API key?"):
+                return
+            self.show("Assistant");self.submit("test API")
+        button(r,"Test saved API",test_api).pack(side="left",padx=6)
         def save():
             if self.running or self.capture_busy:messagebox.showinfo("Settings","Stop the current task first.");return
             try:
                 selected=str(root_path(scope.get())) if scope.get() else ""
-                s=Settings(model=model.get(),scope=selected,monthly_usd=float(cost.get()),mode=self.mode.get(),speak=speech.get(),memory=memory.get())
+                s=Settings(model=model.get(),scope=selected,monthly_usd=float(cost.get()),mode=self.mode.get(),speak=speech.get(),memory=memory.get(),streaming=streaming.get())
                 s.validate()
                 if key.get():self.secrets.set(key.get(),persist.get())
                 s.save(self.data/"settings.json");self.settings=s;key.set("");self.history=[];self.refresh_top();self.status.set("Settings saved")
-                messagebox.showinfo("Settings","Saved. Test your API key by sending a message in Assistant.")
+                messagebox.showinfo("Settings","Saved. Type “test API” in Assistant to run a minimal, non-streaming connection test.")
             except Exception as e:messagebox.showerror("Settings",redact(str(e)))
         button(pane,"Save settings",save,primary=True).pack(anchor="e",padx=20,pady=18)
     def close(self):

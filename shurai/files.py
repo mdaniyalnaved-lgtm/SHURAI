@@ -186,3 +186,20 @@ def recent(root,query,stop):
             result.append({"path":redact(p.relative_to(base).as_posix()),"modified_epoch":stat.st_mtime,"bytes":stat.st_size})
         except OSError:pass
     return {"files":sorted(result,key=lambda r:r["modified_epoch"],reverse=True)[:20]}
+
+
+def list_pdf_files(root,stop):
+    """Read filenames only; do not extract or upload document content."""
+    base=root_path(root)
+    matches=[]; folders={}; count=0
+    for p in walk(base,stop):
+        if p.suffix.casefold()!=".pdf":continue
+        rel=p.relative_to(base)
+        folder=redact(rel.parent.as_posix())
+        folders[folder]=folders.get(folder,0)+1
+        count+=1
+        if len(matches)<250:
+            matches.append(redact(rel.as_posix()))
+    return {"matches":sorted(matches,key=str.casefold),"total_found":count,
+            "folders":[{"path":k,"count":v} for k,v in sorted(folders.items(),key=lambda kv:kv[0].casefold())][:250],
+            "folder_count":len(folders),"note":"Local scan of up to 2,500 entries; protected paths and links excluded. At most 250 files/folders displayed."}

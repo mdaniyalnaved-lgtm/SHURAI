@@ -4,5 +4,6 @@
   "scope": "",
   "mode": "Assist",
   "speak": false,
-  "memory": true
+  "memory": true,
+  "streaming": true
 }

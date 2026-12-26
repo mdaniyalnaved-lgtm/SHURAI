@@ -1,10 +1,13 @@
 # SHURAI
-### Personal desktop intelligence · v0.1.0
+### Personal desktop intelligence · v0.1.1
 
 SHURAI is a Windows-first desktop assistant that combines OpenAI natural-language reasoning with a local, approval-gated tool engine. It can be used offline for deterministic actions and as a conversational assistant with an API key. This is a working source release, not a finished implementation of all 56 specification sections.
 
+## Update from v0.1.0
+See [UPDATE.md](UPDATE.md). Existing virtual environments and saved data can be reused.
+
 ## Start here (Windows 11)
-1. Install 64-bit **Python 3.12** from https://www.python.org/downloads/ (include Tcl/Tk and the Python launcher).
+1. Install 64-bit **Python 3.12 or 3.13** from https://www.python.org/downloads/ (include Tcl/Tk and the Python launcher).
 2. Extract this entire ZIP to a normal folder, e.g. Documents\SHURAI. Do not start the app inside the ZIP.
 3. Double-click **setup.bat** to create a virtual environment and install the dependencies. The environment check runs at the end.
 4. Double-click **start.bat**.
@@ -25,6 +28,10 @@ The app does not require administrator access. A ChatGPT subscription does not s
 ## Try these
 | Request | What happens |
 |---|---|
+| `open downloads folder` | Opens the Windows Downloads directory after local approval; no API |
+| `list PDFs in downloads` | Lists PDF filenames and containing folders after local approval |
+| `find duplicates in downloads` | Locally detects duplicate files in that folder |
+| `test API` | Minimal non-streaming API connectivity check |
 | `system status` | Local CPU, RAM, disk, battery and available NVIDIA stats |
 | `find files about recursion` | Bounded filename/text scan of the chosen folder |
 | `find duplicates` | SHA-256 groups, no deletion |
