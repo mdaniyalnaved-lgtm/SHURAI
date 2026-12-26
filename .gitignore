@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.sqlite*
+.env
+.env.*
+*.spec
+build/
+dist/
+*.log

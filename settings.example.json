@@ -1,0 +1,8 @@
+{
+  "model": "gpt-6.1-terra",
+  "monthly_usd": 3.0,
+  "scope": "",
+  "mode": "Assist",
+  "speak": false,
+  "memory": true
+}

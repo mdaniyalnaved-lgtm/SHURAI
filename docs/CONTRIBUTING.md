@@ -1,0 +1,2 @@
+# Contributing
+Use Python 3.12. Keep core tests independent of a live API key and Windows. Run `python -m unittest discover -s tests -v` and `python -m compileall -q shurai tests`. Use temporary folders for file tests. New tools require explicit scope, allowlist/schema, approval preview, cancellation and verification tests. Do not introduce hidden background surveillance, arbitrary execution, credential extraction or OS security bypass. Separate implemented and platform-pending capabilities in the matrix.
