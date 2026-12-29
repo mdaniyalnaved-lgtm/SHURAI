@@ -26,7 +26,9 @@ def linklike(p):
 def root_path(p):
     if not p: raise Denied("Choose a specific project or Downloads folder in Settings first.")
     if os.name=="nt" and str(p).startswith(("\\\\","//")):raise Denied("Network shares are not supported.")
-    p=Path(p).absolute()
+    p=Path(p)
+    if not p.is_absolute():raise Denied("Choose an absolute folder in Settings; relative roots are not supported.")
+    p=p.absolute()
     if p == Path(p.anchor) or p.resolve()==Path.home().resolve() or p.resolve() in Path.home().resolve().parents or not p.is_dir():
         raise Denied("Choose a specific existing folder, not an entire drive or home directory.")
     if (os.name=="nt" and len(p.parts)<=2) or any(sensitive(part) for part in p.parts[1:]):

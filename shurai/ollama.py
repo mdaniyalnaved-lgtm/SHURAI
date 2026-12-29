@@ -91,6 +91,8 @@ class Ollama:
         if image and not LOCAL_MODELS[self.model]["vision"]:raise ProviderError("Select a qwen3-vl vision model in Settings to analyze screenshots.")
         self.ensure_installed()
         if streaming is None:streaming=self.settings.streaming
+        # Native tool decisions must be complete before any action or text is shown.
+        if tools:streaming=False
         msgs=native_messages(items)
         schema=native_tools(tools)
         # Context and generation are deliberately capped for laptop GPUs. No usage/billing records.
@@ -163,6 +165,9 @@ class Ollama:
                 raise ProviderError("Malformed local tool call; nothing was executed.")
             fn=call["function"]
             name=fn.get("name");args=fn.get("arguments")
+            if isinstance(args,str):
+                try:args=json.loads(args)
+                except ValueError:raise ProviderError("Malformed local tool arguments; nothing was executed.") from None
             if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_]{1,64}",name) or not isinstance(args,dict):
                 raise ProviderError("Malformed local tool arguments; nothing was executed.")
             encoded=json.dumps(args,ensure_ascii=False)

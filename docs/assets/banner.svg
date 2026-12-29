@@ -32,6 +32,6 @@
     <text x="60" y="270" fill="#a6b9ca" font-size="18.5">On-device reasoning. Approved tools. Your workspace.</text>
     <path d="M60 303H710" stroke="#2b4658"/>
     <text x="60" y="335" fill="#91a6bd" font-size="14" letter-spacing="2.5">PYTHON   /   OLLAMA   /   WINDOWS</text>
-    <text x="1221" y="335" text-anchor="end" fill="#91a6bd" font-size="14" letter-spacing="1.8">v0.2.1</text>
+    <text x="1221" y="335" text-anchor="end" fill="#91a6bd" font-size="14" letter-spacing="1.8">v0.2.2</text>
   </g>
 </svg>

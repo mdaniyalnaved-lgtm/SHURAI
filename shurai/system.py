@@ -75,8 +75,9 @@ def downloads_folder():
         getter.argtypes=[ctypes.POINTER(GUID),wintypes.DWORD,wintypes.HANDLE,ctypes.POINTER(ctypes.c_wchar_p)]
         getter.restype=ctypes.c_long
         try:
-            if getter(ctypes.byref(folder_id),0,None,ctypes.byref(result))==0 and result.value:
-                candidate=Path(result.value)
+            if getter(ctypes.byref(folder_id),0,None,ctypes.byref(result))!=0 or not result.value:
+                raise RuntimeError("Windows could not resolve Downloads. Choose a specific folder in Settings.")
+            candidate=Path(result.value)
         finally:
             if result:
                 free=ctypes.windll.ole32.CoTaskMemFree

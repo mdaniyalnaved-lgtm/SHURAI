@@ -1,4 +1,4 @@
-SHURAI v0.2.1 — Windows 11 x64
+SHURAI v0.2.2 — Windows 11 x64
 
 1. Extract ALL files in this archive.
 2. Double-click SHURAI.exe.

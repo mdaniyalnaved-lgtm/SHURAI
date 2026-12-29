@@ -81,6 +81,7 @@ class LocalTests(unittest.TestCase):
         result=self.agent(respond,self.settings(streaming=False)).run("Write a study notes document")
         self.assertIn("Created notes.md",result)
         self.assertEqual((self.scope/"notes.md").read_text(),"# Study notes")
+        self.assertEqual(len(self.chats),1)
         self.assertEqual(len(self.approvals),1);self.assertEqual(self.approvals[0][0],"create_document")
         self.assertNotIn("Selected results will be sent to OpenAI",str(self.approvals))
         self.assertEqual(self.store.spent(),0)
@@ -90,13 +91,14 @@ class LocalTests(unittest.TestCase):
             self.assertFalse(json.loads(body["messages"][-1]["content"])["ok"])
             return httpx.Response(200,json=reply("Action denied."))
         result=self.agent(respond,self.settings(streaming=False),approve=False).run("Create a file")
-        self.assertIn("denied",result);self.assertFalse((self.scope/"notes.md").exists())
+        self.assertIn("Not approved",result);self.assertEqual(len(self.chats),1);self.assertFalse((self.scope/"notes.md").exists())
     def test_unknown_tool_rejected(self):
         def respond(body):
             if len(self.chats)==1:return httpx.Response(200,json=reply(calls=[call("shell",{"command":"echo unsafe"})]))
             self.assertIn("Unknown tool",body["messages"][-1]["content"])
             return httpx.Response(200,json=reply("Unavailable."))
-        self.assertIn("Unavailable",self.agent(respond,self.settings(streaming=False)).run("Run an unknown tool"))
+        self.assertIn("No verified tool executed",self.agent(respond,self.settings(streaming=False)).run("Run an unknown tool"))
+        self.assertEqual(len(self.chats),2)
         self.assertFalse(self.approvals)
     def test_conversation_cannot_call_tools(self):
         def respond(body):
@@ -149,6 +151,40 @@ class LocalTests(unittest.TestCase):
     def test_bad_tool_argument_fails_closed(self):
         r=self.agent(lambda b:httpx.Response(200,json=reply(calls=[call("create_document","not-an-object")])),self.settings(streaming=False)).run("Create a file")
         self.assertIn("Malformed",r);self.assertFalse(self.approvals)
+    def test_text_only_action_claim_never_counts_as_execution(self):
+        r=self.agent(lambda b:httpx.Response(200,json=reply("Created a folder at C:/Users/Public/Downloads/fake."))).run("Create a folder for me")
+        self.assertIn("No verified tool executed",r)
+        self.assertNotIn("Public",r)
+        self.assertEqual(len(self.chats),2)
+        self.assertFalse(self.approvals)
+        self.assertEqual(self.store.tasks()[0]["status"],"failed")
+    def test_schema_correction_then_real_tool(self):
+        def respond(body):
+            if len(self.chats)==1:
+                return httpx.Response(200,json=reply(calls=[call("preview_organization",{"path":"C:/Users/Public/Downloads"})]))
+            self.assertIn("Tool validation failed",body["messages"][-1]["content"])
+            return httpx.Response(200,json=reply(calls=[call("preview_organization",{})]))
+        (self.scope/"sample.pdf").write_bytes(b"pdf")
+        result=self.agent(respond).run("Show how my stuff could be sorted")
+        self.assertIn("sample.pdf",result)
+        self.assertIn("Preview only",result)
+        self.assertEqual(len(self.chats),2)
+        self.assertTrue((self.scope/"sample.pdf").exists())
+    def test_json_string_arguments_and_no_model_success_claim(self):
+        result=self.agent(lambda b:httpx.Response(200,json=reply("I moved everything too!",[call("create_folder",json.dumps({"path":"new folder"}))]))).run("Make me a directory")
+        self.assertIn(str(self.scope/"new folder"),result)
+        self.assertNotIn("moved everything",result)
+        self.assertTrue((self.scope/"new folder").is_dir())
+        self.assertFalse(self.chats[0]["stream"])
+        self.assertEqual(len(self.chats),1)
+    def test_direct_folder_create_and_list_without_ollama(self):
+        a=self.agent(lambda b:self.fail("Should not call model"))
+        r=a.run('make a new folder called "danifolders"')
+        self.assertIn(str(self.scope/"danifolders"),r)
+        self.assertTrue((self.scope/"danifolders").is_dir())
+        with patch("shurai.system.downloads_folder",return_value=self.scope):
+            self.assertIn("danifolders",a.run("gime what is in my downloads folder"))
+        self.assertEqual(self.requests,[])
     def test_local_model_rejects_cloud_tag(self):
         with self.assertRaises(ValueError):Settings(local_model="qwen3-vl:235b-cloud").validate()
     def test_token_limit_no_partial_tool(self):

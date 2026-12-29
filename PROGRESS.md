@@ -19,3 +19,7 @@
 ## v0.2.1
 - Built and statically inspected the native x64 Windows launcher with the available GNU toolchain on Linux, added first-run setup, and provided a self-contained Windows build workflow.
 - 83 tests passed (81 existing plus 2 static packaging checks). No native Windows or Ollama environment available for execution; standalone executable has not been produced.
+
+## v0.2.2
+- 99 Linux automated tests pass; Windows verification and release publication gated on GitHub Actions.
+- Local tool receipts and explicit folder/project actions replace unverified model claims.

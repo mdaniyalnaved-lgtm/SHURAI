@@ -18,6 +18,10 @@ See [UPDATE.md](UPDATE.md). Existing virtual environments and saved data can be 
 
 ## Start here (Windows 11, x64)
 
+**Recommended:** Download the standalone `SHURAI-v0.2.2-Windows-x64.exe` from the [v0.2.2 release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.2) after its Windows verification job succeeds. No separate Python installation is needed. Ollama and a model are separate, optional installs.
+
+### Source ZIP alternative
+
 1. Extract the whole ZIP into a folder such as Documents\SHURAI.
 2. Double-click **SHURAI.exe**. This is a small native Windows launcher, not the standalone frozen application. Keep the files together.
 3. On first launch, approve the private environment setup if prompted. The launcher reuses an installed Python 3.12/3.13; if none is detected it offers the official Python 3.13 install through WinGet. Internet is needed on first setup. Subsequent launches reuse the environment.
@@ -28,7 +32,7 @@ If Windows cannot launch the unsigned launcher, use **run_shurai.bat** from the 
 
 ### For distributing a single standalone file
 
-On a Windows development PC, double-click **build.bat**. It installs the builder, runs the test suite, freezes the application, and checks the frozen app. The intended output is **dist\SHURAI.exe**, which includes the Python runtime and app dependencies. That is the file to share with users if you want no Python installation or source folder. A GitHub Actions workflow is also provided for Windows builds. These build routes need a real Windows run before distributing their output.
+On a Windows development PC, double-click **build.bat**. It installs the builder, runs the test suite, freezes the application, and checks the frozen app. The intended output is **dist\SHURAI.exe**, which includes the Python runtime and app dependencies. That is the file to share with users if you want no Python installation or source folder. A GitHub Actions workflow is also provided for Windows builds. Release assets are published only after the Windows regression suite and frozen-app smoke test pass.
 
 The local model is a separate optional download (approximately 3.3 GB for the recommended model). There are no per-request API fees with local Ollama. See [LOCAL_AI.md](docs/LOCAL_AI.md). OpenAI remains optional, separately billed and never selected automatically.
 
@@ -42,6 +46,7 @@ SHURAI separates model reasoning from tool authority. Local file access and writ
 
 | Version | Highlights | Tests |
 |---|---|---|
+| [v0.2.2](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.2) | Verified local tool decisions, project grouping, preview/undo | 99 automated (Linux); Windows release gate |
 | [v0.2.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.1) | Windows launcher, standalone build recipe, Windows build workflow | 83 automated (Linux) |
 | [v0.2.0](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.0) | Free local Ollama API, local text and vision, explicit provider selection | 81 automated (Linux) |
 | [v0.1.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.1.1) | Downloads commands and PDF search; API diagnostics | 61 automated (Linux) |
@@ -69,9 +74,13 @@ The original ZIP packages are preserved as release archives. See [CHANGELOG.md](
 | `system status` | Local CPU, RAM, disk, battery and available NVIDIA stats |
 | `find files about recursion` | Bounded filename/text scan of the chosen folder |
 | `find duplicates` | SHA-256 groups, no deletion |
+| `gime what is in my downloads folder` | Lists actual eligible entries in Windows Downloads after approval |
+| `create a folder called Notes` | Creates one new folder in the selected scope; returns verified absolute path |
+| `preview projects in downloads` | Preview matching projects and skipped items without moving anything |
+| `group projects in downloads` | Select Downloads in Settings first; review exact approved moves; get undo ID |
 | `preview organization` | Shows eligible top-level moves |
 | `organize folder` | Shows the exact move plan; approves once, records undo |
-| `undo <journal ID>` | Restores unchanged moved files, if original paths are free |
+| `undo <journal ID>` | Restores unchanged moved files and project directories, if original paths are free |
 | `open vs code` | Starts a known installed VS Code executable |
 | `remind me in 10 minutes to revise` | Persistent local reminder |
 | `remember I prefer Python` | Stores explicit non-sensitive preference |
@@ -82,8 +91,14 @@ The original ZIP packages are preserved as release archives. See [CHANGELOG.md](
 
 Use the **Screen** button to capture and review a screenshot or crop before uploading. Use **Mic** to dictate locally into the input box, then review and send. Use **Workflows** for a saved bounded set of steps. Use STOP or Ctrl+Esc while SHURAI has focus to cancel the current task. Already completed actions are not automatically undone.
 
+## Project grouping and verification
+
+Projects are identified conservatively using version suffixes plus recognizable markers for directories, and versioned archive filenames. Original project names and directory structures are retained, e.g. `Projects/FalconFitness/FalconFitness-v1.1.0`. An extracted wrapper one level deep is supported. Unrecognized, protected, linked, oversized or occupied entries are left unchanged. The scan checks at most 40 candidates, each directory at most 2,500 entries and 128 MiB. Preview is read-only; grouping requires approval of the exact plan. Undo refuses changed items or occupied original paths and leaves empty category folders in place. Existing scope and mode restrictions still apply; Downloads writes require Downloads selected in Settings.
+
+Ollama tool turns use completed responses, not streamed promises. Invalid schema proposals get at most one correction; rejected or failed operations are never retried automatically. Verified execution results are displayed directly. Unsupported action requests that produce no tool call are reported as unexecuted.
+
 ## Test and build
 `run_tests.bat` runs the unittest suite. `build.bat` is a Windows-only standalone PyInstaller builder. The included native launcher is not a frozen application. See [packaging](docs/PACKAGING.md). See [installation](docs/INSTALLATION.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [troubleshooting](docs/TROUBLESHOOTING.md), [requirements matrix](REQUIREMENTS_MATRIX.md), and [actual test report](TEST_REPORT.md).
 
 ## Release boundaries
-All automated tests were run on Linux; Windows integrations and GUI behavior still need manual smoke testing. Ollama and OpenAI API calls were tested using mocked HTTP, not a live model or live key. The application deliberately does not perform unrestricted computer control, shell execution, password extraction, account automation, arbitrary downloads, background surveillance, or security/parental-control bypass. This is a bounded productivity assistant, not an OS sandbox or production security guarantee.
+The source suite is verified on Linux. Windows release publication is gated on the Windows suite and frozen-app smoke test; manual GUI behavior and live GPU inference still need user testing. Ollama and OpenAI API calls were tested using mocked HTTP, not a live model or live key. The application deliberately does not perform unrestricted computer control, shell execution, password extraction, account automation, arbitrary downloads, background surveillance, or security/parental-control bypass. This is a bounded productivity assistant, not an OS sandbox or production security guarantee.

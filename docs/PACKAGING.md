@@ -37,8 +37,7 @@ In a GitHub repository containing this folder's contents (including
 executable > Run workflow. It also runs on version tags. The Windows
 runner performs the tests, frozen-app smoke test, and artifact upload.
 After a successful run, download the SHURAI-Windows-x64 artifact and extract
-the single SHURAI.exe. This workflow has been supplied but not run; no
-GitHub repository was created or modified.
+the single SHURAI.exe. For v0.2.2, the release workflow publishes the frozen asset only after Windows tests and smoke checks pass; consult the actual Actions run.
 
 ## Local intelligence
 
@@ -50,7 +49,7 @@ commands do not require them, and there is no automatic paid-cloud fallback.
 
 Linux: source tests and native launcher PE format, import table and
 cross-build checked. Windows: first-run prompts, actual launcher execution,
-frozen app build, GUI startup, and GPU/Ollama behavior are not yet tested.
+frozen app verification is gated in GitHub Actions. Manual interactive GUI startup and real GPU/Ollama behavior are not validated by that smoke test.
 
 ## Windows CI follow-up
 The initial v0.2.1 Windows workflow installed its dependencies successfully,

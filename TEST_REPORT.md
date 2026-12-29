@@ -1,3 +1,12 @@
+# v0.2.2 validation
+
+- Source unittest suite: 99 tests passed on Linux/Python 3.12.
+- New coverage: text-only false claims, JSON-string arguments, bounded schema correction, real folder creation/listing, project preview/group/undo, wrong scope, denial, modes, protected/linked subtrees, collision and changed-content refusal.
+- Windows publishing gate: repeat the full suite on Windows x64 / Python 3.13, freeze with pinned PyInstaller, run the frozen executable's `--self-test` (dependency imports, Tcl/Tk, real synthetic folder creation, preview, move and undo), then generate SHA-256 checksums and publish. See the GitHub Actions run attached to the release for actual result.
+- No live Ollama model or GPU inference tested here; mocked native HTTP requests are used. No user directories or private transcript included in tests.
+
+## Previous release report
+
 # Actual test report — v0.2.1
 
 Python 3.12.16, Linux, 2026-12-26. Windows GUI/installer, PyInstaller standalone, real Ollama and OpenAI have not been executed.
