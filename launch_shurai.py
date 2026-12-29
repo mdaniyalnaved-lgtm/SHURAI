@@ -81,7 +81,7 @@ def self_test():
                 answer,n=submit("undo "+token[1])
                 check((p/"pyproject.toml").is_file() and not destination.exists() and n==1,"Undo failed")
                 stages.append("GUI project preview, approved move, journal and undo")
-                mixed={"report.pdf":"PDF/report.pdf","notes.docx":"DOCX/notes.docx","photo.png":"PNG/photo.png","clip.mp4":"MP4/clip.mp4","archive.zip":"ZIP/archive.zip","Documents/old.pdf":"PDF/old.pdf"}
+                mixed={"sort-report.pdf":"PDF/sort-report.pdf","notes.docx":"DOCX/notes.docx","photo.png":"PNG/photo.png","clip.mp4":"MP4/clip.mp4","archive.zip":"ZIP/archive.zip","Documents/old.pdf":"PDF/old.pdf"}
                 for source in mixed:
                     sample=scope/source;sample.parent.mkdir(parents=True,exist_ok=True);sample.write_bytes(source.encode())
                 answer,n=submit("preview organization")
