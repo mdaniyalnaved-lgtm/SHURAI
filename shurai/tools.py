@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 from .policy import Denied, Cancelled, check_cancel, scoped, root_path, fingerprint, directory_identity, redact, looks_secret
-from . import files, documents, system, analysis_tools, projects
+from . import files, documents, system, analysis_tools, projects, sorting
 
 def string(maxlen=400): return {"type":"string","minLength":1,"maxLength":maxlen}
 def integer(lo,hi): return {"type":"integer","minimum":lo,"maximum":hi}
@@ -43,8 +43,10 @@ class Registry:
           "inspect_dataset":Tool("Compute local descriptive statistics and missing-value counts for one CSV, JSON record array or XLSX file.",{"path":string()},"read",self.inspect),
           "find_recent_files":Tool("List recently modified files in scope, optionally filtered by a filename substring.",{"query":string(200)},"read",lambda a:files.recent(self.root,a["query"],self.stop)),
           "find_duplicates":Tool("Find potential duplicates by SHA-256; never delete.",{},"read",lambda a:files.duplicates(self.root,self.stop)),
-          "preview_organization":Tool("Preview categorization of up to 40 top-level files in the chosen folder.",{},"read",lambda a:{"moves":files.organization_plan(self.root,self.stop)}),
-          "organize_folder":Tool("Preview and move recognized top-level files into category folders. Exact moves require confirmation; no overwrites.",{},"write",self.organize),
+          "preview_sort_formats":Tool("Preview exact-extension folders (PDF, DOCX, PNG, MP4, etc.), keeping recognized project versions together. No changes.",{},"read",lambda a:sorting.sort_plan(self.root,self.stop)),
+          "sort_formats":Tool("Sort eligible files by their exact extension, not broad categories, and group recognized projects. Show exact moves, require approval and provide undo.",{},"write",self.sort_formats),
+          "preview_organization":Tool("Legacy broad-category preview (Documents, Images, Media). Use preview_sort_formats for exact file types.",{},"read",lambda a:{"moves":files.organization_plan(self.root,self.stop)}),
+          "organize_folder":Tool("Legacy broad-category organization; use sort_formats for normal file-type sorting. Exact moves require confirmation; no overwrites.",{},"write",self.organize),
           "undo_organization":Tool("Restore unchanged files moved by a previous organization journal.",{"undo_id":string(32)},"write",self.undo),
           "create_document":Tool("Create a new file within scope. For xlsx/csv provide CSV text; for pptx separate slides by newline --- newline with one title and up to six short lines; for pdf/docx use headings prefixed #. No overwrites or execution.",{"path":string(),"body":string(24000)},"write",self.create),
           "open_application":Tool("Launch a known Windows application by alias (not an arbitrary file or command).",{"app":choice("notepad","calculator","explorer","paint","vscode")},"write",self.launch),
@@ -59,13 +61,13 @@ class Registry:
         check_cancel(self.stop)
         if root_path(self.root)!=p or directory_identity(p)!=identity:raise Denied("Folder changed after approval.")
         return system.open_folder(p)
-    FILE_WRITES={"create_folder","create_document","organize_folder","group_projects","undo_organization"}
+    FILE_WRITES={"create_folder","create_document","organize_folder","group_projects","sort_formats","undo_organization"}
     def schemas(self):
         if self.broker.mode=="Conversation":return []
         return [t.schema(n) for n,t in self.tools.items() if (self.broker.mode not in ("Observe","Plan") or t.level!="write") and (self.file_writes or n not in self.FILE_WRITES)]
     def approve(self,name,args,preview,level):
         # Bind scope-dependent approval to the same actual directory identity.
-        scoped_tools={"list_folder","create_folder","preview_projects","group_projects","list_pdf_files","find_files","read_document","inspect_dataset","find_recent_files","find_duplicates","preview_organization","organize_folder","undo_organization","create_document","open_folder"}
+        scoped_tools={"list_folder","create_folder","preview_projects","group_projects","list_pdf_files","find_files","read_document","inspect_dataset","find_recent_files","find_duplicates","preview_organization","organize_folder","preview_sort_formats","sort_formats","undo_organization","create_document","open_folder"}
         base=root_path(self.root) if name in scoped_tools else None
         ident=directory_identity(base) if base else None
         context={"scope":str(base) if base else self.root or "(none)","details":preview}
@@ -89,6 +91,11 @@ class Registry:
         if not plan:return {"moved":0,"note":"No eligible files."}
         self.approve("organize_folder",a,{"moves":plan,"note":"No deletion; undo available for unchanged files."},"write")
         return files.execute_plan(self.root,plan,self.store,self.stop)
+    def sort_formats(self,a):
+        plan=sorting.sort_plan(self.root,self.stop)
+        if not plan["moves"]:return {"moved":0,**plan}
+        self.approve("sort_formats",a,plan,"write")
+        return {**files.execute_plan(self.root,plan["moves"],self.store,self.stop),"skipped":plan["skipped"],"note":plan["note"]}
     def create_folder(self,a):
         p=scoped(self.root,a["path"],exists=False)
         if p.exists() or not p.parent.is_dir():raise Denied("Folder already exists or parent is missing.")
@@ -129,7 +136,7 @@ class Registry:
         if not self.file_writes and name in self.FILE_WRITES:raise Denied("Select the requested folder in Settings before making changes.")
         if self.broker.mode=="Conversation" or (self.broker.mode in ("Plan","Observe") and tool.level=="write"):raise Denied("Tool blocked in this mode.")
         tool.validate(args)
-        if name not in {"read_document","inspect_dataset","organize_folder","undo_organization","create_document","open_application","create_folder","group_projects"}:
+        if name not in {"read_document","inspect_dataset","organize_folder","undo_organization","create_document","open_application","create_folder","group_projects","sort_formats"}:
             self.approve(name,args,args,tool.level)
         check_cancel(self.stop)
         result=tool.run(args)

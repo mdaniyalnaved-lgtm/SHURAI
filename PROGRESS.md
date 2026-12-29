@@ -27,3 +27,7 @@
 ## v0.2.3
 - 124 Linux tests passed. Windows GUI and live default-model CPU probes gate release publication.
 - Improved recovery, path identity, tool receipts, private history and spreadsheet handling.
+
+## v0.2.4
+- Format-specific sorting replaces broad categories for general organization, including mixed project requests and short follow-ups. Legacy category tools preserved.
+- 132 Linux tests passed; Windows executable and live Ollama release gates retained.

@@ -1,3 +1,11 @@
+# v0.2.4 format sorting validation
+
+- 132 source unit/regression tests passed locally on Linux (124 previous + 8 new).
+- New coverage: exact format folders, case-preserving names, mixed project and format grouping, legacy migration, collisions, limits, no writes without approval or correct scope, mutation after approval, undo and the reported natural-language failures.
+- The Windows release gate repeats the full suite, builds the portable executable, and runs its frozen GUI self-test including exact-extension preview, legacy migration, approved moves and undo.
+- Live Ollama probe remains a release gate. Sorting itself is deterministic and does not require an Ollama connection.
+- The actual GitHub Actions run records Windows and live-model evidence. No actual user Downloads content or private logs are included.
+
 # v0.2.3 release audit
 
 - 124 source unit/regression tests passed locally on Linux. Includes 25 additional adversarial tests and prior 99 tests. Windows skips the POSIX-only FIFO test.

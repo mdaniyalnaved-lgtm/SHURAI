@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     if: >-
-      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
+      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.2.4: format-specific Downloads sorting'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -42,7 +42,7 @@ jobs:
 
   live-ollama:
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.4: format-specific Downloads sorting'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -88,9 +88,9 @@ jobs:
           ollama list
           python tests/live_ollama_probe.py
 
-  publish-v023:
+  publish-v024:
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.4: format-specific Downloads sorting'
     needs: [build, live-ollama]
     runs-on: ubuntu-latest
     permissions:
@@ -107,11 +107,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'version = "0.2.3"' pyproject.toml
-          mv release/SHURAI.exe release/SHURAI-v0.2.3-Windows-x64.exe
-          git archive --format=zip --prefix=SHURAI/ --output=release/SHURAI-v0.2.3.zip "$GITHUB_SHA"
+          grep -Fx 'version = "0.2.4"' pyproject.toml
+          mv release/SHURAI.exe release/SHURAI-v0.2.4-Windows-x64.exe
+          git archive --format=zip --prefix=SHURAI/ --output=release/SHURAI-v0.2.4.zip "$GITHUB_SHA"
           cd release
-          sha256sum SHURAI-v0.2.3-Windows-x64.exe SHURAI-v0.2.3.zip > SHA256SUMS.txt
+          sha256sum SHURAI-v0.2.4-Windows-x64.exe SHURAI-v0.2.4.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish the tested commit only
         shell: bash
@@ -119,4 +119,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create v0.2.3 --target "$GITHUB_SHA" --title "SHURAI v0.2.3 — Deep verification" --notes-file docs/RELEASE-0.2.3.md release/SHURAI-v0.2.3-Windows-x64.exe release/SHURAI-v0.2.3.zip release/SHA256SUMS.txt
+          gh release create v0.2.4 --target "$GITHUB_SHA" --title "SHURAI v0.2.4 — Format-specific sorting" --notes-file docs/RELEASE-0.2.4.md release/SHURAI-v0.2.4-Windows-x64.exe release/SHURAI-v0.2.4.zip release/SHA256SUMS.txt

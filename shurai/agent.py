@@ -29,12 +29,22 @@ def local_intent(text):
     if re.fullmatch(r"(?:list|show) (?:my |the )?downloads(?: folder)?",request):return "downloads_list_folder",{}
     if request in ("list folder","list files","list folders","show folder contents","what is in my folder"):
         return "list_folder",{}
+    # General organization uses exact formats, even when the request also
+    # mentions projects. Explicit project-only commands retain their own tool.
+    first_line=request.splitlines()[0].rstrip(".!?") if request else ""
+    sort_action=re.match(r"^(?:preview|organize|organise|sort|perfectly organize|perfcetly organise)\b",first_line)
+    if sort_action and re.match(r"^(?:preview|organize|organise|sort)(?: (?:my|the|all|files|everything|in|within|perfectly|perfcetly))* downloads(?: folder)?(?:$| (?:into|by|according to|all|and|with)\b)",first_line):
+        if not re.search(r"\b(?:project folders?|projects? versions?) only\b",first_line):
+            return ("downloads_preview_sort_formats" if first_line.startswith("preview") else "downloads_sort_formats"),{}
+    if request in ("sort them into folders","sort everything","sort all files","sort files into folders","sort files by extension","sort by file type","sort by extension","organize everything","organize folder","organize my folder","organise folder","preview organization","preview organize folder","preview sorting","preview sort formats"):
+        return ("preview_sort_formats" if request.startswith("preview") else "sort_formats"),{}
     if re.match(r"^(?:preview|group|organize|organise|sort)\b",request) and (re.fullmatch(r"(?:preview|group|organize|organise|sort) (?:my |the )?projects",request) or (re.search(r"\bprojects?\b",request) and re.search(r"\b(?:folders?|files?|versions?|downloads)\b",request))):
         name="preview_projects" if request.startswith("preview") else "group_projects"
         return ("downloads_"+name if re.search(r"\bdownloads\b",request) else name),{}
     if re.fullmatch(r"(?:preview|organize|organise|sort)(?: (?:my|the|perfectly|perfcetly))* downloads(?: folder)?",request) or re.fullmatch(r"(?:perfectly|perfcetly) organi[sz]e my downloads folder",request):
-        return ("downloads_preview" if request.startswith("preview") else "downloads_organize"),{}
-    if request in ("move files to categories","sort files into categories"):
+        return ("downloads_preview_sort_formats" if request.startswith("preview") else "downloads_sort_formats"),{}
+    if request in ("preview categories","preview broad categories"):return "preview_organization",{}
+    if request in ("move files to categories","sort files into categories","organize by category"):
         return "organize_folder",{}
     m=re.fullmatch(r'(?:make|create) (?:a )?(?:new )?(?:folder|directory) (?:called|named) (.+?)(?: (?:in|inside) (?:my |the )?downloads(?: folder)?)?',t,re.I)
     if m:
@@ -58,10 +68,10 @@ def local_intent(text):
     if low in ("top processes","what is consuming my ram","what's consuming all my ram","show memory usage"):
         return "top_memory_apps",{}
     if low in ("find duplicates","find duplicate files","check duplicates"):return "find_duplicates",{}
-    if low=="preview downloads":return "downloads_preview",{}
-    if low in ("preview organization","preview organize folder"):return "preview_organization",{}
-    if low in ("organize my downloads","organize downloads"):return "downloads_organize",{}
-    if low in ("organize folder","organize my folder"):return "organize_folder",{}
+    if low=="preview downloads":return "downloads_preview_sort_formats",{}
+    if low in ("preview organization","preview organize folder"):return "preview_sort_formats",{}
+    if low in ("organize my downloads","organize downloads"):return "downloads_sort_formats",{}
+    if low in ("organize folder","organize my folder"):return "sort_formats",{}
     m=re.fullmatch(r"undo(?: organization)?\s+([0-9a-f]{12})",low)
     if m:return "undo_organization",{"undo_id":m[1]}
     m=re.fullmatch(r"open\s+(notepad|calculator|explorer|paint|vs code|vscode)",low)
@@ -93,7 +103,7 @@ def format_local(name,result):
         return f"Found {total} PDF file(s) in {result['folder_count']} folder(s).\n\nFolders containing PDFs:\n{grouped}\n\nPDF files:\n{paths}\n\n"+result["note"]
     if name=="open_local_folder":return f"Requested File Explorer to open {result['folder']}. {result['status']}"
     if name=="find_files":return ("\n".join(f"• {r['path']} ({r['bytes']} bytes)" for r in result["matches"]) or "No matches found.")+"\n"+result["note"]
-    if name in ("organize_folder","group_projects"):
+    if name in ("organize_folder","group_projects","sort_formats"):
         moved=result.get("files",[])
         lines=[f"Moved {result['moved']} items."]
         if result.get("undo_id"):lines.append("Undo using: undo "+result["undo_id"])
@@ -103,7 +113,7 @@ def format_local(name,result):
             lines.extend(f"• {r['name']}: {r['reason']}" for r in result["skipped"])
         if result.get("note"):lines.append(result["note"])
         return "\n".join(lines)
-    if name in ("preview_organization","preview_projects"):
+    if name in ("preview_organization","preview_projects","preview_sort_formats"):
         return ("\n".join(f"{r['from']} → {r['to']}" for r in result["moves"]) or "Nothing to organize.")+("\n"+json.dumps({"skipped":result["skipped"],"note":result["note"]},ensure_ascii=False,indent=2) if "skipped" in result else "")+"\nPreview only — nothing moved."
     if name=="create_folder":return "Created and verified folder: "+result["path"]
     if name=="create_document":return "Created "+result["file"]+" ("+str(result["bytes"])+" bytes; verified)."+("\nPath: "+result["path"] if "path" in result else "")
@@ -151,21 +161,21 @@ class Agent:
                 scope=self.settings.scope
                 if name=="open_downloads" or name.startswith("downloads_") or (name=="find_duplicates" and not scope):
                     download_scope=str(system.downloads_folder())
-                    if name in ("downloads_organize","downloads_group_projects","downloads_create_folder") and (not scope or root_path(scope)!=root_path(download_scope)):
+                    if name in ("downloads_organize","downloads_group_projects","downloads_create_folder","downloads_sort_formats") and (not scope or root_path(scope)!=root_path(download_scope)):
                         raise Denied("Select Downloads as your permitted folder in Settings before organizing it.")
                     scope=download_scope
-                    name={"open_downloads":"open_local_folder","downloads_pdfs":"list_pdf_files","downloads_duplicates":"find_duplicates","downloads_preview":"preview_organization","downloads_organize":"organize_folder","downloads_list_folder":"list_folder","downloads_group_projects":"group_projects","downloads_preview_projects":"preview_projects","downloads_create_folder":"create_folder"}.get(name,name)
+                    name={"open_downloads":"open_local_folder","downloads_pdfs":"list_pdf_files","downloads_duplicates":"find_duplicates","downloads_preview":"preview_organization","downloads_organize":"organize_folder","downloads_list_folder":"list_folder","downloads_group_projects":"group_projects","downloads_preview_projects":"preview_projects","downloads_create_folder":"create_folder","downloads_sort_formats":"sort_formats","downloads_preview_sort_formats":"preview_sort_formats"}.get(name,name)
                 if name=="create_folder" and not args.get("path"):raise Denied("Use a single folder name within the selected scope; choose its location in Settings.")
                 reg=Registry(scope,self.store,broker,self.stop,False,self.settings.memory)
                 event("tool",name)
                 value=reg.open_local_folder() if name=="open_local_folder" else reg.execute(name,args)
                 reply=self.receipt(name,value);event("verified",name)
-                if name in ("preview_projects","group_projects","preview_organization","organize_folder"):reply="Folder: "+str(root_path(scope))+"\n"+reply
+                if name in ("preview_projects","group_projects","preview_organization","organize_folder","preview_sort_formats","sort_formats"):reply="Folder: "+str(root_path(scope))+"\n"+reply
             elif not can_reason:
                 if research or image:raise Denied("Choose a compatible reasoning provider in Settings.")
                 if prompt.strip().casefold().rstrip("!.") in ("hello","hi","hey","good morning","good evening"):
                     reply="Hello. Local tools are ready. Try opening Downloads or checking your system."
-                else:reply="Offline commands: open downloads folder; list folder; create folder called Notes; preview projects in downloads; group projects in downloads; list PDFs in downloads; find duplicates in downloads; system status; top processes; find files about recursion; find duplicates; preview organization; organize folder; open notepad; remember a preference; recall; remind me in 10 minutes to take a break. Select Ollama in Settings for free local natural-language reasoning."
+                else:reply="Offline commands: open downloads folder; list folder; create folder called Notes; preview projects in downloads; group projects in downloads; list PDFs in downloads; find duplicates in downloads; system status; top processes; find files about recursion; find duplicates; preview organization; sort my downloads; sort files by extension; open notepad; remember a preference; recall; remind me in 10 minutes to take a break. Select Ollama in Settings for free local natural-language reasoning."
             else:
                 scope=self.settings.scope;can_write_files=True
                 if not research and not image and self.settings.mode!="Conversation":
@@ -269,7 +279,7 @@ class Agent:
                 try:
                     value=reg.execute(name,args)
                     event("verified",name)
-                    receipts.append(("Folder: "+str(root_path(reg.root))+"\n" if name in ("find_files","find_duplicates","list_pdf_files","find_recent_files","preview_organization","preview_projects","organize_folder","group_projects","undo_organization") else "")+self.receipt(name,value))
+                    receipts.append(("Folder: "+str(root_path(reg.root))+"\n" if name in ("find_files","find_duplicates","list_pdf_files","find_recent_files","preview_organization","preview_projects","organize_folder","group_projects","preview_sort_formats","sort_formats","undo_organization") else "")+self.receipt(name,value))
                 except Cancelled as exc:
                     return "\n".join(receipts+["Stopped. "+redact(str(exc))]),"cancelled"
                 except (Denied,ValueError,RuntimeError,OSError,ImportError) as exc:

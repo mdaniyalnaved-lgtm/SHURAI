@@ -18,7 +18,7 @@ See [UPDATE.md](UPDATE.md). Existing virtual environments and saved data can be 
 
 ## Start here (Windows 11, x64)
 
-**Recommended:** Download the standalone `SHURAI-v0.2.3-Windows-x64.exe` from the [v0.2.3 release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.3) after its Windows verification job succeeds. No separate Python installation is needed. Ollama and a model are separate, optional installs.
+**Recommended:** Download the standalone `SHURAI-v0.2.4-Windows-x64.exe` from the [v0.2.4 release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.4) after its Windows verification job succeeds. No separate Python installation is needed. Ollama and a model are separate, optional installs.
 
 ### Source ZIP alternative
 
@@ -46,6 +46,7 @@ SHURAI separates model reasoning from tool authority. Local file access and writ
 
 | Version | Highlights | Tests |
 |---|---|---|
+| [v0.2.4](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.4) | Exact-extension sorting, combined project grouping, safe legacy category migration | 132 Linux tests; Windows + live Ollama release gate |
 | [v0.2.3](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.3) | Deep audit: verified cloud/local receipts, SHA-256 recovery, UI and workbook fixes | 124 Linux tests; Windows + live Ollama release gate |
 | [v0.2.2](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.2) | Verified local tool decisions, project grouping, preview/undo | 99 automated (Linux); Windows release gate |
 | [v0.2.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.1) | Windows launcher, standalone build recipe, Windows build workflow | 83 automated (Linux) |
@@ -79,8 +80,10 @@ The original ZIP packages are preserved as release archives. See [CHANGELOG.md](
 | `create a folder called Notes` | Creates one new folder in the selected scope; returns verified absolute path |
 | `preview projects in downloads` | Preview matching projects and skipped items without moving anything |
 | `group projects in downloads` | Select Downloads in Settings first; review exact approved moves; get undo ID |
-| `preview organization` | Shows eligible top-level moves |
-| `organize folder` | Shows the exact move plan; approves once, records undo |
+| `preview downloads` | Preview type-by-type sorting and project grouping; no moves |
+| `sort my downloads` | Sort into PDF, DOCX, PNG, MP4, ZIP, etc.; project versions together; one approved batch |
+| `preview organization` | Preview the same format-specific plan in your selected folder |
+| `sort them into folders` | Shows the exact move plan in your selected folder; approves once, records undo |
 | `undo <journal ID>` | Restores unchanged moved files and project directories, if original paths are free |
 | `open vs code` | Starts a known installed VS Code executable |
 | `remind me in 10 minutes to revise` | Persistent local reminder |
@@ -91,6 +94,23 @@ The original ZIP packages are preserved as release archives. See [CHANGELOG.md](
 | `Compare three budget laptops` + Research | Sends only this query to hosted research and returns cited URLs |
 
 Use the **Screen** button to capture and review a screenshot or crop before uploading. Use **Mic** to dictate locally into the input box, then review and send. Use **Workflows** for a saved bounded set of steps. Use STOP or Ctrl+Esc while SHURAI has focus to cancel the current task. Already completed actions are not automatically undone.
+
+## Sort Downloads by file extension (no model needed)
+
+Select Downloads in Settings. Send `preview downloads` to see the proposed moves, or `sort my downloads` to preview and approve a single batch. For example:
+
+```text
+Downloads/
+  PDF/report.pdf
+  DOCX/assignment.docx
+  XLSX/marks.xlsx
+  PNG/screenshot.png
+  MP4/recording.mp4
+  ZIP/personal-archive.zip
+  Projects/SHURAI/SHURAI-v0.2.1.zip
+```
+
+Each supported extension has its own uppercase directory (JPG and JPEG remain separate). Recognized versioned project archives and safe project trees go under Projects instead. Direct matching files in older Documents, Images, Media, Archives, Code and PDFs folders can be migrated; nested folders and already sorted folders stay intact. Ambiguous project-like legacy directories are not dismantled. Up to 40 moves per approved batch; repeat for remaining eligible files. Protected, linked, unknown, oversized and conflicting entries stay untouched. No deletion or overwrite; undo restores verified unchanged entries. Legacy broad categories remain available through `sort files into categories` and existing saved workflows.
 
 ## Project grouping and verification
 

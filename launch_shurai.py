@@ -81,6 +81,18 @@ def self_test():
                 answer,n=submit("undo "+token[1])
                 check((p/"pyproject.toml").is_file() and not destination.exists() and n==1,"Undo failed")
                 stages.append("GUI project preview, approved move, journal and undo")
+                mixed={"report.pdf":"PDF/report.pdf","notes.docx":"DOCX/notes.docx","photo.png":"PNG/photo.png","clip.mp4":"MP4/clip.mp4","archive.zip":"ZIP/archive.zip","Documents/old.pdf":"PDF/old.pdf"}
+                for source in mixed:
+                    sample=scope/source;sample.parent.mkdir(parents=True,exist_ok=True);sample.write_bytes(source.encode())
+                answer,n=submit("preview organization")
+                check(n==1 and "Preview only" in answer and all(target in answer for target in mixed.values()) and all((scope/source).is_file() for source in mixed),"Format preview failed")
+                answer,n=submit("sort them into folders")
+                check(n==1 and all((scope/target).read_bytes()==source.encode() for source,target in mixed.items()),"Format sorting failed")
+                token=re.search(r"Undo using: undo ([0-9a-f]{12})",answer)
+                check(token is not None,"Format undo ID absent")
+                answer,n=submit("undo "+token[1])
+                check(n==1 and all((scope/source).read_bytes()==source.encode() for source in mixed),"Format undo failed")
+                stages.append("GUI exact-extension preview, legacy category migration, approved sort and undo")
                 # Synthetic preview only; no physical screen capture, mic or cloud.
                 app.capture_busy=True;app.preview_screen(Image.new("RGB",(320,220),"blue"),"Synthetic preview")
                 root.update();check(app.screen_preview is not None,"Image preview failed")

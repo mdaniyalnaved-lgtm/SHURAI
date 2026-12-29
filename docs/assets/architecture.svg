@@ -35,6 +35,6 @@
  <g fill="none" stroke="#6c92b9" stroke-width="2" marker-end="url(#arr2)">
  <path d="M370 258V306"/><path d="M990 258V306"/>
  </g>
- <text x="38" y="430" fill="#91a6bd" font-size="12">Architecture diagram · source implementation v0.2.3</text>
+ <text x="38" y="430" fill="#91a6bd" font-size="12">Architecture diagram · source implementation v0.2.4</text>
  </g>
 </svg>

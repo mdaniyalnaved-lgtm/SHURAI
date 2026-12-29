@@ -10,7 +10,7 @@ VERSION = re.compile(r"^(?P<name>.+?)[ _-]+v?\d+(?:\.\d+){1,3}(?:[ _-](?:alpha|b
 ARCHIVES = {".zip", ".7z", ".rar", ".tar", ".gz"}
 MARKERS = {"pyproject.toml", "package.json", "requirements.txt", "cargo.toml", "pom.xml", "dockerfile", "index.html", "readme.md"}
 
-def project_plan(root, stop):
+def project_plan(root, stop, ignored_dirs=()):
     base = root_path(root)
     groups = defaultdict(list)
     skipped = []
@@ -23,6 +23,8 @@ def project_plan(root, stop):
         try:
             p = scoped(base, entry.name)
             is_dir = p.is_dir()
+            if is_dir and entry.name.casefold() in ignored_dirs:
+                continue
             if not is_dir and p.suffix.casefold() not in ARCHIVES:
                 continue
             name = p.name if is_dir else p.stem

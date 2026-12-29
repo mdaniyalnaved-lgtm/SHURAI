@@ -1,4 +1,10 @@
 # Changelog
+## 0.2.4
+- Default general sorting now uses individual extension folders and conservatively groups recognized projects in one exact approved plan.
+- Migrate eligible direct files from old broad categories, preserve nested trees and report skipped files.
+- Fix long mixed organization requests and short follow-ups routing to the project-only tool or model. Keep legacy categories available.
+- Add 8 sorting regressions and a frozen GUI format-specific move/undo smoke check.
+
 ## 0.2.3
 - Deep release audit: SHA-256 file move verification, all-move preflight and interrupted-journal reconciliation; preserve legacy journals and no-overwrite safeguards.
 - Harden canonical paths, invalid filesystem entries, scope identity after approval, named Downloads boundaries and bounded scans.
