@@ -15,6 +15,7 @@ def inspect_dataset(path, stop):
             for row in reader:
                 check_cancel(stop)
                 if len(rows)>=10000:break
+                if None in row:raise ValueError("CSV row contains more fields than the header.")
                 rows.append(row)
     elif path.suffix.lower()==".json":
         data=json.loads(path.read_text("utf-8"))
@@ -32,7 +33,7 @@ def inspect_dataset(path, stop):
         try:
             ws=wb.active
             if (ws.max_column or 0)>60:raise ValueError("At most 60 columns.")
-            it=ws.iter_rows(max_row=10001,max_col=min(ws.max_column or 1,60),values_only=True)
+            it=ws.iter_rows(max_row=min(ws.max_row or 1,10001),max_col=min(ws.max_column or 1,60),values_only=True)
             columns=[str(c) if c is not None else f"Column {i+1}" for i,c in enumerate(next(it,()))]
             rows=[]
             for row in it:

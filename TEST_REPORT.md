@@ -1,3 +1,12 @@
+# v0.2.3 release audit
+
+- 124 source unit/regression tests passed locally on Linux. Includes 25 additional adversarial tests and prior 99 tests. Windows skips the POSIX-only FIFO test.
+- Windows build gate runs unittest, pip check, pinned PyInstaller build, and the frozen executable's GUI smoke test: all seven pages, actual approval/denial, Observe mode, folder creation, path follow-up, preview/group/undo, synthetic screen preview and STOP, Office/PDF/CSV read/write, workbook analysis, reminders and memory.
+- Live model gate uses the official checksum-pinned Ollama Linux distribution and default qwen3-vl:4b-instruct on a CPU runner. Tests real connection, model-generated create_folder and list_folder calls, synthetic blue image, and zero API charges. No user data or paid credentials.
+- See the GitHub Actions run for actual Windows and live-model results. These gates do not exercise the user's RTX GPU, microphone, physical audio output or actual personal files, live paid OpenAI API or every possible natural-language prompt.
+
+## Prior release validation
+
 # v0.2.2 validation
 
 - Source unittest suite: 99 tests passed on Linux/Python 3.12.

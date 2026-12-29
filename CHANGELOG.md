@@ -1,4 +1,11 @@
 # Changelog
+## 0.2.3
+- Deep release audit: SHA-256 file move verification, all-move preflight and interrupted-journal reconciliation; preserve legacy journals and no-overwrite safeguards.
+- Harden canonical paths, invalid filesystem entries, scope identity after approval, named Downloads boundaries and bounded scans.
+- Unified authoritative local/cloud tool receipts, full batch prevalidation, one mutation per model turn, bounded corrections, no receipt reuse as chat history, session-only verified path follow-up.
+- Fix Excel used-row count and malformed CSV handling, scrollable settings, STOP during screen capture delay.
+- Add 25 adversarial regressions; frozen executable initializes all seven GUI pages and tests approval/denial, modes, grouping/undo, generated documents, spreadsheet analysis, reminders and memory. Real default Qwen3-VL CPU probe is a release gate.
+
 ## 0.2.2
 - Verified folder creation, top-level listing, File Explorer alias, Downloads resolution, and logged natural-language commands without requiring a model.
 - Ollama tool decisions are buffered and non-streaming; exact-schema correction is bounded, denials are terminal, and actual tool results replace unverified model success claims.

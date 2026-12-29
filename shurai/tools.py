@@ -2,7 +2,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from typing import Callable
-from .policy import Denied, Cancelled, check_cancel, scoped, root_path, fingerprint, redact, looks_secret
+from .policy import Denied, Cancelled, check_cancel, scoped, root_path, fingerprint, directory_identity, redact, looks_secret
 from . import files, documents, system, analysis_tools, projects
 
 def string(maxlen=400): return {"type":"string","minLength":1,"maxLength":maxlen}
@@ -28,8 +28,8 @@ class Tool:
             if isinstance(v,str) and looks_secret(v):raise Denied("Possible credential in tool argument.")
 
 class Registry:
-    def __init__(self,root,store,broker,stop,cloud=False,memory_enabled=True):
-        self.root=root;self.store=store;self.broker=broker;self.stop=stop;self.cloud=cloud
+    def __init__(self,root,store,broker,stop,cloud=False,memory_enabled=True,file_writes=True):
+        self.root=root;self.store=store;self.broker=broker;self.stop=stop;self.cloud=cloud;self.file_writes=file_writes
         self.tools={
           "system_status":Tool("Read basic CPU, RAM, storage, battery and GPU details.",{},"public",lambda a:system.diagnostics()),
           "top_memory_apps":Tool("List the top memory-consuming process names.",{},"read",lambda a:system.top_processes()),
@@ -54,18 +54,24 @@ class Registry:
             self.tools["remember"]=Tool("Save an explicitly requested non-sensitive preference locally.",{"text":string(2000)},"write",lambda a:(store.remember(a["text"]) or {"saved":True}))
             self.tools["recall"]=Tool("Retrieve saved preferences for the current task.",{},"read",lambda a:{"memories":[m["text"] for m in store.memories()[:12]]})
     def open_local_folder(self):
-        p=root_path(self.root)
+        p=root_path(self.root);identity=directory_identity(p)
         self.approve("open_folder",{},{"folder":str(p)},"write")
         check_cancel(self.stop)
-        if root_path(self.root)!=p:raise Denied("Folder changed after approval.")
+        if root_path(self.root)!=p or directory_identity(p)!=identity:raise Denied("Folder changed after approval.")
         return system.open_folder(p)
+    FILE_WRITES={"create_folder","create_document","organize_folder","group_projects","undo_organization"}
     def schemas(self):
         if self.broker.mode=="Conversation":return []
-        return [t.schema(n) for n,t in self.tools.items() if self.broker.mode not in ("Observe","Plan") or t.level!="write"]
+        return [t.schema(n) for n,t in self.tools.items() if (self.broker.mode not in ("Observe","Plan") or t.level!="write") and (self.file_writes or n not in self.FILE_WRITES)]
     def approve(self,name,args,preview,level):
-        context={"scope":self.root or "(none)","details":preview}
+        # Bind scope-dependent approval to the same actual directory identity.
+        scoped_tools={"list_folder","create_folder","preview_projects","group_projects","list_pdf_files","find_files","read_document","inspect_dataset","find_recent_files","find_duplicates","preview_organization","organize_folder","undo_organization","create_document","open_folder"}
+        base=root_path(self.root) if name in scoped_tools else None
+        ident=directory_identity(base) if base else None
+        context={"scope":str(base) if base else self.root or "(none)","details":preview}
         if self.cloud and level=="read":context["disclosure"]="Selected results will be sent to OpenAI."
         self.broker.authorize(name,args,context,level)
+        if base and (root_path(self.root)!=base or directory_identity(base)!=ident):raise Denied("Permitted folder changed after approval.")
     def read(self,a):
         p=scoped(self.root,a["path"]); fp=fingerprint(p)
         self.approve("read_document",a,{"path":str(p),"bytes":p.stat().st_size,"max_chars":10000},"read")
@@ -86,9 +92,10 @@ class Registry:
     def create_folder(self,a):
         p=scoped(self.root,a["path"],exists=False)
         if p.exists() or not p.parent.is_dir():raise Denied("Folder already exists or parent is missing.")
+        parent_id=directory_identity(p.parent)
         self.approve("create_folder",a,{"path":str(p),"operation":"Create one new folder"},"write")
         check_cancel(self.stop)
-        if scoped(self.root,a["path"],exists=False)!=p:raise Denied("Folder path changed.")
+        if scoped(self.root,a["path"],exists=False)!=p or directory_identity(p.parent)!=parent_id:raise Denied("Folder path changed.")
         p.mkdir(exist_ok=False)
         if scoped(self.root,a["path"])!=p or not p.is_dir():raise RuntimeError("Folder creation verification failed.")
         return {"created":True,"path":str(p),"verified":True}
@@ -103,9 +110,12 @@ class Registry:
         return files.undo(self.root,self.store,a["undo_id"],plan,self.stop)
     def create(self,a):
         p=scoped(self.root,a["path"],exists=False)
+        if p.exists() or not p.parent.is_dir():raise Denied("Choose a new filename in an existing folder.")
+        parent_id=directory_identity(p.parent)
         if p.suffix.lower() not in documents.FORMATS:raise Denied("Unsupported output type.")
         self.approve("create_document",a,{"filename":str(p),"complete_content":a["body"]},"write")
         check_cancel(self.stop)
+        if scoped(self.root,a["path"],exists=False)!=p or directory_identity(p.parent)!=parent_id:raise Denied("Destination parent changed after approval.")
         return documents.create(self.root,a["path"],a["body"])
     def launch(self,a):
         p=system.application(a["app"])
@@ -116,11 +126,13 @@ class Registry:
         check_cancel(self.stop)
         tool=self.tools.get(name)
         if not tool:raise Denied("Unknown tool; blocked.")
+        if not self.file_writes and name in self.FILE_WRITES:raise Denied("Select the requested folder in Settings before making changes.")
         if self.broker.mode=="Conversation" or (self.broker.mode in ("Plan","Observe") and tool.level=="write"):raise Denied("Tool blocked in this mode.")
         tool.validate(args)
         if name not in {"read_document","inspect_dataset","organize_folder","undo_organization","create_document","open_application","create_folder","group_projects"}:
             self.approve(name,args,args,tool.level)
         check_cancel(self.stop)
         result=tool.run(args)
-        check_cancel(self.stop)
+        # A completed write returns its receipt even if STOP was pressed just afterward.
+        if tool.level!="write":check_cancel(self.stop)
         return result

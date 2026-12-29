@@ -97,4 +97,4 @@ def create(root,relative,body):
     p=scoped(root,relative,exists=False)
     with p.open("xb") as f: f.write(content)
     if p.stat().st_size!=len(content):raise RuntimeError("Write verification failed.")
-    return {"file":relative,"bytes":len(content),"verified":True}
+    return {"file":relative,"path":str(p),"bytes":len(content),"verified":True}

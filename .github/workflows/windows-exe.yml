@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     if: >-
-      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.2.2: verified local tools and grouping'
+      github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -29,7 +29,9 @@ jobs:
       - name: Frozen executable smoke test
         shell: pwsh
         run: |
+          $env:SHURAI_SELF_TEST_REPORT = Join-Path $env:RUNNER_TEMP "shurai-smoke.json"
           $process = Start-Process -FilePath (Resolve-Path dist/SHURAI.exe) -ArgumentList '--self-test' -Wait -PassThru
+          if (Test-Path $env:SHURAI_SELF_TEST_REPORT) { Get-Content $env:SHURAI_SELF_TEST_REPORT }
           if ($process.ExitCode -ne 0) { throw "Frozen application self-test failed: $($process.ExitCode)" }
           Get-FileHash -Algorithm SHA256 dist/SHURAI.exe | Format-List
       - uses: actions/upload-artifact@v4
@@ -38,10 +40,58 @@ jobs:
           path: dist/SHURAI.exe
           if-no-files-found: error
 
-  publish-v022:
+  live-ollama:
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.2: verified local tools and grouping'
-    needs: build
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install application dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Install checksum-pinned official Ollama
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 1 --max-time 360 https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          printf '%s  %s\n' af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d "$RUNNER_TEMP/ollama.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          rm "$RUNNER_TEMP/ollama.tar.zst"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+      - name: Run real local model probe (CPU, synthetic data)
+        shell: bash
+        env:
+          OLLAMA_HOST: 127.0.0.1:11434
+          OLLAMA_NO_CLOUD: "1"
+          OLLAMA_NUM_PARALLEL: "1"
+          OLLAMA_MAX_LOADED_MODELS: "1"
+          OLLAMA_MODELS: ${{ runner.temp }}/shurai-models
+        run: |
+          set -euo pipefail
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          ollama pull qwen3-vl:4b-instruct
+          ollama list
+          python tests/live_ollama_probe.py
+
+  publish-v023:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.3: deep verification audit'
+    needs: [build, live-ollama]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,11 +107,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'version = "0.2.2"' pyproject.toml
-          mv release/SHURAI.exe release/SHURAI-v0.2.2-Windows-x64.exe
-          git archive --format=zip --prefix=SHURAI/ --output=release/SHURAI-v0.2.2.zip "$GITHUB_SHA"
+          grep -Fx 'version = "0.2.3"' pyproject.toml
+          mv release/SHURAI.exe release/SHURAI-v0.2.3-Windows-x64.exe
+          git archive --format=zip --prefix=SHURAI/ --output=release/SHURAI-v0.2.3.zip "$GITHUB_SHA"
           cd release
-          sha256sum SHURAI-v0.2.2-Windows-x64.exe SHURAI-v0.2.2.zip > SHA256SUMS.txt
+          sha256sum SHURAI-v0.2.3-Windows-x64.exe SHURAI-v0.2.3.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish the tested commit only
         shell: bash
@@ -69,4 +119,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create v0.2.2 --target "$GITHUB_SHA" --title "SHURAI v0.2.2 — Verified local tools" --notes-file docs/RELEASE-0.2.2.md release/SHURAI-v0.2.2-Windows-x64.exe release/SHURAI-v0.2.2.zip release/SHA256SUMS.txt
+          gh release create v0.2.3 --target "$GITHUB_SHA" --title "SHURAI v0.2.3 — Deep verification" --notes-file docs/RELEASE-0.2.3.md release/SHURAI-v0.2.3-Windows-x64.exe release/SHURAI-v0.2.3.zip release/SHA256SUMS.txt

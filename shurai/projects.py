@@ -4,7 +4,7 @@ from collections import defaultdict
 import itertools
 import re
 from .policy import root_path, scoped, sensitive, Denied, check_cancel
-from .files import move_fingerprint, MAX_FILES
+from .files import move_fingerprint, fingerprint_bytes, MAX_FILES, MAX_PLAN_BYTES
 
 VERSION = re.compile(r"^(?P<name>.+?)[ _-]+v?\d+(?:\.\d+){1,3}(?:[ _-](?:alpha|beta|rc)\d*)?$", re.I)
 ARCHIVES = {".zip", ".7z", ".rar", ".tar", ".gz"}
@@ -15,6 +15,7 @@ def project_plan(root, stop):
     groups = defaultdict(list)
     skipped = []
     checked = 0
+    used = 0
     for entry in sorted(itertools.islice(base.iterdir(), MAX_FILES), key=lambda p: p.name.casefold()):
         check_cancel(stop)
         if entry.name.casefold() == "projects":
@@ -54,10 +55,11 @@ def project_plan(root, stop):
             dest = scoped(base, f"Projects/{stem}/{p.name}", exists=False)
             if dest.exists() or any(parent.exists() and not parent.is_dir() for parent in (dest.parent, dest.parent.parent)):
                 raise Denied("Destination occupied")
-            if checked >= 40:
+            if checked >= 40 or used >= MAX_PLAN_BYTES:
                 break
             checked += 1
-            fp = move_fingerprint(base, p, stop)
+            fp = move_fingerprint(base, p, stop, MAX_PLAN_BYTES-used)
+            used += fingerprint_bytes(fp)
             groups[stem.casefold()].append((stem, p.name, fp))
         except (Denied, OSError) as exc:
             if len(skipped) < 40:
@@ -71,4 +73,4 @@ def project_plan(root, stop):
             dest = scoped(base, f"Projects/{stem}/{name}", exists=False)
             if not dest.exists():
                 moves.append({"from": name, "to": dest.relative_to(base).as_posix(), "fingerprint": fp})
-    return {"moves": moves, "skipped": skipped, "note": "Up to 40 candidate projects checked; original names and project trees preserved. Version suffixes group matching names; protected, linked, oversized, ambiguous or occupied items are left alone."}
+    return {"moves": moves, "skipped": skipped, "note": "Up to 40 candidate projects checked (128 MiB per item, 256 MiB per plan); original names and project trees preserved. Version suffixes group matching names; protected, linked, oversized, ambiguous or occupied items are left alone."}

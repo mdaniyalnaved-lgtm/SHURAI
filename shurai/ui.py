@@ -36,7 +36,7 @@ class App:
         self.root=root;self.data=Path(data or data_dir());self.data.mkdir(parents=True,exist_ok=True)
         self.settings=Settings.load(self.data/"settings.json");self.secrets=Secrets();self.store=Store(self.data/"shurai.sqlite3")
         self.events=queue.Queue();self.worker=None;self.stop=threading.Event();self.voice_stop=threading.Event()
-        self.voice_worker=None;self.approval=None;self.screen_preview=None;self.history=[];self.transcript=[]
+        self.voice_worker=None;self.approval=None;self.screen_preview=None;self.last_location=None;self.history=[];self.transcript=[]
         self.running=False;self.capture_busy=False;self.streaming="";self.task_start=0;self.view="Assistant";self.tick=0
         self.status=tk.StringVar(value="Ready");self.mode=tk.StringVar(value=self.settings.mode)
         self.budget=tk.StringVar();self.connection=tk.StringVar();self.root.title("SHURAI • Personal desktop AI")
@@ -130,7 +130,7 @@ class App:
         label(side,textvariable=self.status,bg=PANEL,fg=ACCENT,weight="bold",wraplength=225).pack(pady=(2,14))
         tk.Frame(side,height=1,bg=BORDER).pack(fill="x",padx=15,pady=(0,16))
         label(side,"QUICK ACTIONS",9,MUTED,weight="bold").pack(anchor="w",padx=15,pady=(0,7))
-        for txt,cmd in [("System diagnostics","system status"),("Find duplicates","find duplicates"),("Preview organization","preview organization"),("Open VS Code","open vs code")]:
+        for txt,cmd in [("System diagnostics","system status"),("Find duplicates","find duplicates"),("Preview organization","preview organization"),("Preview projects","preview projects"),("Open VS Code","open vs code")]:
             button(side,txt,lambda c=cmd:self.submit(c),anchor="w").pack(fill="x",padx=13,pady=5)
         tk.Frame(side,height=1,bg=BORDER).pack(fill="x",padx=15,pady=15)
         label(side,"PRIVACY",9,MUTED,weight="bold").pack(anchor="w",padx=15)
@@ -153,7 +153,7 @@ class App:
             c.create_text(cx,230,text="PROCESSING" if self.running else "STANDBY",fill=MUTED,font=(FONT,9,"bold"))
         self.root.after(80 if self.view=="Assistant" else 300,self.animate)
     def add_message(self,role,text):
-        self.transcript.append((role,redact(text)));self.render_chat()
+        self.transcript.append((role,redact(text)));self.transcript=self.transcript[-80:];self.render_chat()
     def render_chat(self):
         if self.view!="Assistant" or not hasattr(self,"chat") or not self.chat.winfo_exists():return
         self.chat.configure(state="normal");self.chat.delete("1.0","end")
@@ -165,7 +165,7 @@ class App:
         self.chat.configure(state="disabled");self.chat.see("end")
     def clear_chat(self):
         if self.running:return
-        self.history=[];self.transcript=[];self.streaming="";self.render_chat()
+        self.last_location=None;self.history=[];self.transcript=[];self.streaming="";self.render_chat()
     def enter(self,event):
         if event.state&1:return None
         self.send();return "break"
@@ -190,12 +190,15 @@ class App:
         intent=local_intent(text)
         use_history=bool(settings.can_reason(key) and not research and not image and (settings.mode=="Conversation" or not intent) and not (intent and intent[0]=="test_api"))
         history=list(self.history) if use_history else []
+        last_location=self.last_location
         def work():
+            agent=None
             try:
-                answer=Agent(self.store,settings,key,self.ask,self.stop,self.emit).run(text,history,research,image)
+                agent=Agent(self.store,settings,key,self.ask,self.stop,self.emit,last_location=last_location)
+                answer=agent.run(text,history,research,image)
             except Exception as e:
                 answer="Task failed: "+type(e).__name__+". Review setup or try a smaller task."
-            self.events.put(("done",(answer,text,use_history and not looks_secret(text) and not answer.startswith(("SHURAI:","Stopped.","Task failed:")))))
+            self.events.put(("done",(answer,text,use_history and agent is not None and not agent.used_tools and not looks_secret(text) and not answer.startswith(("SHURAI:","Stopped.","Task failed:")),agent.last_location if agent else last_location)))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start();return True
     def emit(self,kind,value):self.events.put((kind,value))
     def ask(self,name,preview,stop):
@@ -223,6 +226,8 @@ class App:
         win,r=self.approval;self.approval=None;r["decision"]=decision;r["event"].set();win.destroy()
     def emergency(self):
         self.stop.set();self.voice_stop.set();self.resolve_approval(False)
+        if self.capture_busy and not self.screen_preview:
+            self.capture_busy=False;self.root.deiconify()
         if self.screen_preview and self.screen_preview.winfo_exists():
             self.screen_preview.destroy();self.screen_preview=None;self.capture_busy=False
         self.status.set("Stopping…" if self.running else "Stopped")
@@ -236,7 +241,8 @@ class App:
             elif kind=="approval":self.show_approval(value)
             elif kind=="expire" and self.approval and self.approval[1] is value:self.resolve_approval(False)
             elif kind=="done":
-                self.running=False;self.streaming="";answer,text,cloud=value
+                self.running=False;self.streaming="";answer,text,cloud=value[:3]
+                if len(value)>3:self.last_location=value[3]
                 if cloud:
                     self.history.extend([("user",redact(text)),("assistant",redact(answer))]);self.history=self.history[-8:]
                 self.add_message("assistant",answer);self.refresh_top()
@@ -277,6 +283,7 @@ class App:
         if not messagebox.askyesno("Capture screenshot","SHURAI will briefly hide and capture all monitors locally. You will review the image and can crop it before any AI processing. Close sensitive windows first. Continue?"):return
         self.capture_busy=True;self.status.set("Capturing screen locally");self.root.withdraw()
         def cap():
+            if not self.capture_busy:return
             try:img=media.capture_desktop()
             except Exception as e:
                 self.capture_busy=False;self.root.deiconify();self.status.set("Ready");messagebox.showerror("Capture failed",str(e));return
@@ -475,7 +482,15 @@ class App:
         self.root.after(3000,self.reminder_tick)
     def page_settings(self):
         self.page_header("Settings","Choose an intelligence provider. Local Ollama is the default and requires no API key.")
-        pane=frame(self.body);pane.pack(fill="both",expand=True)
+        # Settings must remain reachable at the minimum supported window size.
+        container=frame(self.body);container.pack(fill="both",expand=True)
+        canvas=tk.Canvas(container,bg=PANEL,highlightthickness=0)
+        scroll=ttk.Scrollbar(container,orient="vertical",command=canvas.yview)
+        scroll.pack(side="right",fill="y");canvas.pack(side="left",fill="both",expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        pane=frame(canvas);window=canvas.create_window((0,0),window=pane,anchor="nw")
+        pane.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>",lambda e:canvas.itemconfigure(window,width=e.width))
         provider=tk.StringVar(value=self.settings.provider);local_model=tk.StringVar(value=self.settings.local_model)
         model=tk.StringVar(value=self.settings.model);scope=tk.StringVar(value=self.settings.scope);cost=tk.StringVar(value=str(self.settings.monthly_usd))
         key=tk.StringVar();persist=tk.BooleanVar(value=False);speech=tk.BooleanVar(value=self.settings.speak);memory=tk.BooleanVar(value=self.settings.memory);streaming=tk.BooleanVar(value=self.settings.streaming)
@@ -538,7 +553,7 @@ class App:
                 s=Settings(provider=provider.get(),local_model=local_model.get(),model=model.get(),scope=selected,monthly_usd=float(cost.get()),mode=self.mode.get(),speak=speech.get(),memory=memory.get(),streaming=streaming.get())
                 s.validate()
                 if key.get() and s.provider=="openai":self.secrets.set(key.get(),persist.get())
-                s.save(self.data/"settings.json");self.settings=s;key.set("");self.history=[];self.refresh_top();self.status.set("Settings saved")
+                s.save(self.data/"settings.json");self.settings=s;key.set("");self.last_location=None;self.history=[];self.refresh_top();self.status.set("Settings saved")
                 tip="Type “test local AI” in Assistant. If the model is missing, Ollama will show the pull command." if s.provider=="ollama" else "Settings saved. Test your chosen provider."
                 messagebox.showinfo("Settings",tip)
             except Exception as e:messagebox.showerror("Settings",redact(str(e)))

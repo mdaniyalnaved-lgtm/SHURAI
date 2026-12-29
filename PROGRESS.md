@@ -23,3 +23,7 @@
 ## v0.2.2
 - 99 Linux automated tests pass; Windows verification and release publication gated on GitHub Actions.
 - Local tool receipts and explicit folder/project actions replace unverified model claims.
+
+## v0.2.3
+- 124 Linux tests passed. Windows GUI and live default-model CPU probes gate release publication.
+- Improved recovery, path identity, tool receipts, private history and spreadsheet handling.

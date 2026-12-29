@@ -171,11 +171,11 @@ class AgentTests(Base):
             def request(self,items,*a,**kw):
                 self.n+=1
                 if self.n==1:return {"output":[{"type":"function_call","name":"shell","arguments":'{"command":"echo prohibited"}',"call_id":"call_1"}]}
-                assert "Unknown tool" in items[-1]["output"]
+                assert "Unknown tool" in items[-1]["content"]
                 return {"output":[{"type":"message","content":[{"type":"output_text","text":"Blocked action."}]}]}
             def close(self):pass
         r=self.run_agent("Analyze this file",mode="Assist",key="fake",provider_factory=Fake)
-        self.assertEqual(r,"Blocked action.")
+        self.assertIn("No verified tool executed",r)
         self.assertFalse(self.approvals)
     def test_cloud_tool_flow(self):
         class Fake:

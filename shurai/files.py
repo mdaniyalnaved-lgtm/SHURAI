@@ -6,6 +6,8 @@ from collections import defaultdict
 
 MAX_FILES=2500
 MAX_SCAN_BYTES=32*1024*1024
+MAX_MOVE_BYTES=128*1024*1024
+MAX_PLAN_BYTES=256*1024*1024
 CATEGORIES={
     "Documents":{".pdf",".docx",".doc",".txt",".md",".rtf",".pptx",".xlsx",".csv"},
     "Images":{".png",".jpg",".jpeg",".webp",".gif",".bmp",".svg"},
@@ -17,17 +19,28 @@ CATEGORIES={
 def walk(root,stop,limit=MAX_FILES):
     base=root_path(root)
     count=0
-    for directory,dirs,files in os.walk(base,followlinks=False):
+    # Count directories as well as files, and bound directory enumeration.
+    # os.walk could traverse an unlimited tree of empty directories.
+    pending=[base]
+    while pending and count<limit:
         check_cancel(stop)
-        dirs[:]=[d for d in sorted(dirs) if not sensitive(d) and not linklike(Path(directory)/d)]
-        for name in sorted(files):
-            check_cancel(stop)
-            count+=1
-            if count>limit: return
-            try:
-                p=scoped(base,str((Path(directory)/name).relative_to(base)))
-                if p.is_file(): yield p
-            except (OSError,Denied): continue
+        directory=pending.pop()
+        try:
+            with os.scandir(directory) as it:
+                entries=[]
+                for entry in it:
+                    check_cancel(stop)
+                    if count>=limit:break
+                    count+=1
+                    entries.append(entry.name)
+            for name in sorted(entries,key=str.casefold):
+                check_cancel(stop)
+                try:
+                    p=scoped(base,str((directory/name).relative_to(base)))
+                    if p.is_dir():pending.append(p)
+                    elif p.is_file():yield p
+                except (OSError,Denied):continue
+        except OSError:continue
 
 def search(root,query,stop,content=False):
     base=root_path(root); found=[]; read_bytes=0
@@ -39,7 +52,7 @@ def search(root,query,stop,content=False):
         if not hit and content and p.suffix.lower() in TEXT_EXTS and read_bytes<MAX_SCAN_BYTES:
             try:
                 if p.stat().st_size<=128_000:
-                    raw=p.read_bytes()
+                    with p.open("rb") as f:raw=f.read(min(128_000,MAX_SCAN_BYTES-read_bytes))
                     read_bytes+=len(raw)
                     hit=all(t in raw.decode("utf-8",errors="replace").casefold() for t in terms)
             except OSError: pass
@@ -96,16 +109,20 @@ def duplicates(root,stop):
             h=hashlib.sha256()
             try:
                 with p.open("rb") as f:
+                    actual=0
                     while chunk:=f.read(65536):
-                        check_cancel(stop); h.update(chunk)
-                used+=size
+                        check_cancel(stop);actual+=len(chunk)
+                        if actual>size or used+actual>128*1024*1024:break
+                        h.update(chunk)
+                used+=actual
+                if actual!=size or p.stat().st_size!=size:continue
                 groups[(size,h.hexdigest())].append(redact(p.relative_to(base).as_posix()))
             except OSError: pass
     return {"groups":[{"bytes_each":k[0],"files":v} for k,v in groups.items() if len(v)>1][:25],
             "note":"SHA-256, bounded scan; no files deleted."}
 
 def organization_plan(root,stop):
-    base=root_path(root); moves=[]
+    base=root_path(root); moves=[];used=0
     for p in itertools.islice(base.iterdir(),MAX_FILES):
         check_cancel(stop)
         try:
@@ -115,18 +132,31 @@ def organization_plan(root,stop):
             if not cat:continue
             dest=scoped(base,cat+"/"+p.name,exists=False)
             if dest.exists() or (dest.parent.exists() and not dest.parent.is_dir()):continue
-            moves.append({"from":p.name,"to":dest.relative_to(base).as_posix(),"fingerprint":fingerprint(p)})
-            if len(moves)>=40:break
+            fp=move_fingerprint(base,p,stop,MAX_PLAN_BYTES-used)
+            used+=fingerprint_bytes(fp)
+            moves.append({"from":p.name,"to":dest.relative_to(base).as_posix(),"fingerprint":fp})
+            if len(moves)>=40 or used>=MAX_PLAN_BYTES:break
         except (OSError,Denied):continue
     return moves
 
-def move_fingerprint(base, path, stop):
+def move_fingerprint(base, path, stop, max_bytes=None):
     """Existing file identity, or a bounded full tree digest for project directories."""
+    cap=MAX_MOVE_BYTES if max_bytes is None else min(MAX_MOVE_BYTES,max_bytes)
     if path.is_file():
-        return fingerprint(path)
+        before=fingerprint(path)
+        if before[0]>cap:raise Denied("File exceeds safe verification size.")
+        h=hashlib.sha256();size=0
+        with path.open("rb") as f:
+            while chunk:=f.read(65536):
+                check_cancel(stop);size+=len(chunk)
+                if size>cap:raise Denied("File exceeds safe verification size.")
+                h.update(chunk)
+        if size!=before[0] or fingerprint(path)!=before:raise Denied("File changed during verification.")
+        return {"file":before,"sha256":h.hexdigest()}
     if not path.is_dir():
         raise Denied("Not a regular file or directory.")
     entries = []
+    initial=fingerprint(path)
     count = total = 0
     def fail_walk(error):
         raise error
@@ -143,20 +173,26 @@ def move_fingerprint(base, path, stop):
                 entries.append([p.relative_to(path).as_posix(), "directory", fingerprint(p)])
             elif stat.S_ISREG(st.st_mode):
                 total += st.st_size
-                if total > 128*1024*1024:
+                if total > cap:
                     raise Denied("Project exceeds safe verification size.")
                 h = hashlib.sha256()
+                size=0
                 with p.open("rb") as f:
                     while chunk := f.read(65536):
-                        check_cancel(stop)
+                        check_cancel(stop);size+=len(chunk)
+                        if size>st.st_size:raise Denied("Project file changed during verification.")
                         h.update(chunk)
-                if fingerprint(p) != [st.st_size, st.st_mtime_ns, st.st_ino]:
+                if size!=st.st_size or fingerprint(p) != [st.st_size, st.st_mtime_ns, st.st_ino]:
                     raise Denied("Project file changed during verification.")
                 entries.append([p.relative_to(path).as_posix(), fingerprint(p), h.hexdigest()])
             else:
                 raise Denied("Project contains a non-regular entry.")
-    return {"directory": fingerprint(path), "tree": hashlib.sha256(json.dumps(sorted(entries), ensure_ascii=False).encode()).hexdigest()}
+    if fingerprint(path)!=initial:raise Denied("Project directory changed during verification.")
+    return {"directory": initial, "bytes":total, "tree": hashlib.sha256(json.dumps(sorted(entries), ensure_ascii=False).encode()).hexdigest()}
 
+
+def fingerprint_bytes(fp):
+    return fp.get("bytes",fp.get("file",[0])[0])
 
 def move_no_overwrite(src,dst):
     if dst.exists() or os.path.lexists(dst): raise Denied("Destination already exists.")
@@ -164,10 +200,8 @@ def move_no_overwrite(src,dst):
     directory = src.is_dir()
     if os.name=="nt":
         os.rename(src,dst) # Windows rename fails rather than replacing destination.
-    elif directory:
-        # Linux atomic no-replace rename; never use an overwriting fallback.
-        if not sys.platform.startswith("linux"):
-            raise Denied("Safe directory rename is unavailable on this OS.")
+    elif sys.platform.startswith("linux"):
+        # Linux atomic no-replace rename for files AND directories.
         import ctypes
         libc = ctypes.CDLL(None, use_errno=True)
         rename = getattr(libc, "renameat2", None)
@@ -176,31 +210,47 @@ def move_no_overwrite(src,dst):
         if rename(-100, os.fsencode(src), -100, os.fsencode(dst), 1):
             raise OSError(ctypes.get_errno(), "Safe directory rename failed.")
     else:
-        os.link(src,dst)
-        try: src.unlink()
-        except OSError:
-            dst.unlink()
-            raise
+        raise Denied("Safe no-overwrite rename is unavailable on this OS.")
     if src.exists() or (not dst.is_dir() if directory else not dst.is_file()): raise RuntimeError("Move verification failed.")
 
+def matches_fingerprint(base,path,expected,stop):
+    # Compatibility for v0.2.2 and older existing journals, which recorded
+    # metadata-only fingerprints for single files. New plans always hash bytes.
+    if isinstance(expected,list):
+        return path.is_file() and fingerprint(path)==expected
+    actual=move_fingerprint(base,path,stop)
+    if "directory" in expected and "bytes" not in expected:actual.pop("bytes",None)
+    return actual==expected
+
+def check_move(base,item,stop,reverse=False):
+    check_cancel(stop)
+    src=scoped(base,item["to" if reverse else "from"])
+    dst=scoped(base,item["from" if reverse else "to"],exists=False)
+    if os.path.lexists(dst) or not matches_fingerprint(base,src,item["fingerprint"],stop):
+        raise Denied("Source changed or destination occupied since preview.")
+    return src,dst
+
 def execute_plan(root,moves,store,stop):
+    from .policy import Cancelled
     base=root_path(root); token=uuid.uuid4().hex[:12]; done=[]
-    # Record planned paths before mutation for manual recovery after a crash.
-    store.save_undo(token,str(base),{"planned":moves,"completed":done},"in_progress")
+    payload={"planned":moves,"completed":done}
+    store.save_undo(token,str(base),payload,"in_progress")
     try:
+        for item in moves:check_move(base,item,stop)
         for item in moves:
-            check_cancel(stop)
-            src=scoped(base,item["from"])
-            dst=scoped(base,item["to"],exists=False)
-            if move_fingerprint(base,src,stop)!=item["fingerprint"]: raise Denied("Source changed since preview.")
+            src,dst=check_move(base,item,stop)
             move_no_overwrite(src,dst)
-            done.append({**item,"fingerprint":item["fingerprint"]})
-            store.save_undo(token,str(base),{"planned":moves,"completed":done},"in_progress")
-            if move_fingerprint(base,dst,stop)!=item["fingerprint"]: raise Denied("Destination verification failed.")
-    except Exception:
-        store.save_undo(token,str(base),{"planned":moves,"completed":done},"ready" if done else "failed")
-        raise RuntimeError(f"Stopped after {len(done)} moves. Recovery journal: {token}.")
-    store.save_undo(token,str(base),{"planned":moves,"completed":done},"ready")
+            done.append(item)
+            store.save_undo(token,str(base),payload,"in_progress")
+            if not matches_fingerprint(base,dst,item["fingerprint"],stop):
+                raise Denied("Destination verification failed.")
+    except Exception as exc:
+        # Never silently discard an interrupted or partially completed journal.
+        store.save_undo(token,str(base),payload,"ready" if done else "failed")
+        message=f"Stopped after {len(done)} moves. Recovery journal: {token}. {exc}"
+        if isinstance(exc,Cancelled):raise Cancelled(message) from exc
+        raise RuntimeError(message) from exc
+    store.save_undo(token,str(base),payload,"ready")
     return {"moved":len(done),"undo_id":token,"verified":True,"files":done}
 
 def undo_preview(root,store,token,stop=None):
@@ -208,28 +258,51 @@ def undo_preview(root,store,token,stop=None):
         from threading import Event
         stop=Event()
     base=root_path(root); row=store.undo_row(token)
-    if not row or row["state"]!="ready" or row["root"]!=str(base): raise Denied("No matching recoverable move journal.")
-    data=json.loads(row["payload"])["completed"]
-    for item in data:
-        src=scoped(base,item["to"])
-        dst=scoped(base,item["from"],exists=False)
-        if dst.exists() or move_fingerprint(base,src,stop)!=item["fingerprint"]: raise Denied("File changed or original path occupied.")
+    if not row or row["state"] not in ("ready","in_progress","undo_in_progress") or row["root"]!=str(base):
+        raise Denied("No matching recoverable move journal.")
+    payload=json.loads(row["payload"]);data=payload["completed"]
+    # After a crash, an atomic rename may have occurred before the database
+    # update. Infer only a uniquely identifiable, hash-verified new move.
+    if row["state"]=="in_progress":
+        data=[]
+        for item in payload["planned"]:
+            check_cancel(stop)
+            src=scoped(base,item["from"],exists=False);dst=scoped(base,item["to"],exists=False)
+            if src.exists() and not dst.exists():continue
+            if not src.exists() and dst.exists() and (isinstance(item["fingerprint"],dict) or item in payload["completed"]):
+                if matches_fingerprint(base,dst,item["fingerprint"],stop):
+                    data.append(item);continue
+            raise Denied("Interrupted journal has ambiguous or changed paths; no automatic undo.")
+    elif row["state"]=="undo_in_progress":
+        remaining=[]
+        for item in data:
+            src=scoped(base,item["to"],exists=False);dst=scoped(base,item["from"],exists=False)
+            if src.exists() and not dst.exists():remaining.append(item)
+            elif not src.exists() and dst.exists() and isinstance(item["fingerprint"],dict) and matches_fingerprint(base,dst,item["fingerprint"],stop):continue
+            else:raise Denied("Interrupted undo has ambiguous or changed paths.")
+        data=remaining
+    if not data:raise Denied("No completed moves remain to undo.")
+    for item in data:check_move(base,item,stop,reverse=True)
     return data
 
 def undo(root,store,token,plan,stop):
+    from .policy import Cancelled
     base=root_path(root); remaining=list(plan)
     try:
+        # Recheck the approved recovery plan and all paths before mutation.
+        if undo_preview(base,store,token,stop)!=plan:raise Denied("Recovery journal changed after approval.")
+        store.save_undo(token,str(base),{"planned":plan,"completed":remaining},"undo_in_progress")
         for item in reversed(plan):
-            check_cancel(stop)
-            src=scoped(base,item["to"]); dst=scoped(base,item["from"],exists=False)
-            if move_fingerprint(base,src,stop)!=item["fingerprint"]: raise Denied("File changed after preview.")
+            src,dst=check_move(base,item,stop,reverse=True)
             move_no_overwrite(src,dst)
+            if not matches_fingerprint(base,dst,item["fingerprint"],stop):raise Denied("Restore verification failed.")
             remaining.pop()
-            store.save_undo(token,str(base),{"planned":plan,"completed":remaining},"ready" if remaining else "undone")
-    except Exception:
-        raise RuntimeError(f"Undo stopped; remaining journal: {token}.")
+            store.save_undo(token,str(base),{"planned":plan,"completed":remaining},"undo_in_progress" if remaining else "undone")
+    except Exception as exc:
+        message=f"Undo stopped; remaining journal: {token}. {exc}"
+        if isinstance(exc,Cancelled):raise Cancelled(message) from exc
+        raise RuntimeError(message) from exc
     return {"restored":len(plan),"verified":True}
-
 
 def recent(root,query,stop):
     base=root_path(root);result=[]

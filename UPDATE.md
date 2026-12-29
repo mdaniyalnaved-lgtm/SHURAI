@@ -1,7 +1,5 @@
-# Update to v0.2.2
+# Update to v0.2.3
 
-Download the standalone Windows x64 release asset after the Windows verification workflow passes. Close SHURAI before replacing the executable. Existing settings, memory and journals remain in the same per-user data folder; no API key or data migration is required. The local Ollama installation and model are unchanged. Select the intended folder in Settings before making changes.
+Download the standalone Windows x64 asset from the GitHub v0.2.3 release when the verification jobs pass. Close the previous app before replacing the executable. Existing settings, memory, reminders and undo journals are preserved. Older journals retain their original metadata-only verification; new journals include content hashes. Ollama and your downloaded model are unchanged. Select a specific permitted folder and review every operation; no unrestricted access or paid fallback.
 
-Try `test local AI`, `gime what is in my downloads folder`, `create a folder called Notes`, and `preview projects in downloads`. To group, select Downloads as the permitted folder and approve the exact plan; retain the undo ID. No automatic overwrites, deletion, protected folder access or paid fallback.
-
-For source installs, extract the new ZIP to its own folder and run its launcher or run_shurai.bat; do not overwrite local data.
+Try `test local AI`, `create a folder called Notes`, `gimme the path to it`, `preview projects in downloads`, and `undo <journal ID>`. No Python install is needed for the frozen executable.

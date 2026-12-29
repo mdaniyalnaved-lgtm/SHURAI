@@ -18,7 +18,7 @@ See [UPDATE.md](UPDATE.md). Existing virtual environments and saved data can be 
 
 ## Start here (Windows 11, x64)
 
-**Recommended:** Download the standalone `SHURAI-v0.2.2-Windows-x64.exe` from the [v0.2.2 release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.2) after its Windows verification job succeeds. No separate Python installation is needed. Ollama and a model are separate, optional installs.
+**Recommended:** Download the standalone `SHURAI-v0.2.3-Windows-x64.exe` from the [v0.2.3 release](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.3) after its Windows verification job succeeds. No separate Python installation is needed. Ollama and a model are separate, optional installs.
 
 ### Source ZIP alternative
 
@@ -46,6 +46,7 @@ SHURAI separates model reasoning from tool authority. Local file access and writ
 
 | Version | Highlights | Tests |
 |---|---|---|
+| [v0.2.3](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.3) | Deep audit: verified cloud/local receipts, SHA-256 recovery, UI and workbook fixes | 124 Linux tests; Windows + live Ollama release gate |
 | [v0.2.2](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.2) | Verified local tool decisions, project grouping, preview/undo | 99 automated (Linux); Windows release gate |
 | [v0.2.1](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.1) | Windows launcher, standalone build recipe, Windows build workflow | 83 automated (Linux) |
 | [v0.2.0](https://github.com/mdaniyalnaved-lgtm/SHURAI/releases/tag/v0.2.0) | Free local Ollama API, local text and vision, explicit provider selection | 81 automated (Linux) |
@@ -93,12 +94,16 @@ Use the **Screen** button to capture and review a screenshot or crop before uplo
 
 ## Project grouping and verification
 
-Projects are identified conservatively using version suffixes plus recognizable markers for directories, and versioned archive filenames. Original project names and directory structures are retained, e.g. `Projects/FalconFitness/FalconFitness-v1.1.0`. An extracted wrapper one level deep is supported. Unrecognized, protected, linked, oversized or occupied entries are left unchanged. The scan checks at most 40 candidates, each directory at most 2,500 entries and 128 MiB. Preview is read-only; grouping requires approval of the exact plan. Undo refuses changed items or occupied original paths and leaves empty category folders in place. Existing scope and mode restrictions still apply; Downloads writes require Downloads selected in Settings.
+Projects are identified conservatively using version suffixes plus recognizable markers for directories, and versioned archive filenames. Original project names and directory structures are retained, e.g. `Projects/FalconFitness/FalconFitness-v1.1.0`. An extracted wrapper one level deep is supported. Unrecognized, protected, linked, oversized or occupied entries are left unchanged. The scan checks at most 40 candidates, each directory at most 2,500 entries; new plans cap verification at 128 MiB per item and 256 MiB total. Preview is read-only; grouping requires approval of the exact plan. Undo refuses changed items or occupied original paths and leaves empty category folders in place. Existing scope and mode restrictions still apply; Downloads writes require Downloads selected in Settings.
 
-Ollama tool turns use completed responses, not streamed promises. Invalid schema proposals get at most one correction; rejected or failed operations are never retried automatically. Verified execution results are displayed directly. Unsupported action requests that produce no tool call are reported as unexecuted.
+Both Ollama and optional cloud tool turns use completed responses, not streamed promises. One mutation per model turn; read-only summaries may use a separate tool-disabled interpretation. Invalid schema proposals get at most one correction; rejected or failed operations are never retried automatically. Verified execution results are displayed directly. Unsupported action requests that produce no tool call are reported as unexecuted.
+
+## v0.2.3 hardening
+
+New move journals include SHA-256 content identity for files and directory trees. All moves are preflight-checked before mutation. Interrupted journals can recover verified, unambiguous completed moves on explicit undo only; legacy v0.2.2 file journals remain compatible with their original metadata-only fingerprints. Never overwrite or automatically resume interrupted tasks. Tool receipts do not enter subsequent model chat history; the last verified creation location stays in the current UI session. The Excel analyzer respects actual worksheet row count, and settings scroll at smaller window sizes.
 
 ## Test and build
 `run_tests.bat` runs the unittest suite. `build.bat` is a Windows-only standalone PyInstaller builder. The included native launcher is not a frozen application. See [packaging](docs/PACKAGING.md). See [installation](docs/INSTALLATION.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [troubleshooting](docs/TROUBLESHOOTING.md), [requirements matrix](REQUIREMENTS_MATRIX.md), and [actual test report](TEST_REPORT.md).
 
 ## Release boundaries
-The source suite is verified on Linux. Windows release publication is gated on the Windows suite and frozen-app smoke test; manual GUI behavior and live GPU inference still need user testing. Ollama and OpenAI API calls were tested using mocked HTTP, not a live model or live key. The application deliberately does not perform unrestricted computer control, shell execution, password extraction, account automation, arbitrary downloads, background surveillance, or security/parental-control bypass. This is a bounded productivity assistant, not an OS sandbox or production security guarantee.
+The source suite is verified on Linux. Windows release publication is gated on the Windows suite, full frozen-app GUI smoke test, and real default Qwen3-VL model probe on a Linux CPU runner. See the release Actions run for actual results. Physical microphone/audio, real user desktop capture, Windows GPU inference and live paid OpenAI requests still require user-environment testing. The application deliberately does not perform unrestricted computer control, shell execution, password extraction, account automation, arbitrary downloads, background surveillance, or security/parental-control bypass. This is a bounded productivity assistant, not an OS sandbox or production security guarantee.

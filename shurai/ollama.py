@@ -103,7 +103,10 @@ class Ollama:
             msgs[-1]["images"]=[base64.b64encode(image).decode("ascii")]
         data={"model":self.model,"messages":msgs,"stream":bool(streaming),
               "options":{"num_ctx":8192,"num_predict":2500,"temperature":0.2},"keep_alive":"3m"}
-        if schema:data["tools"]=schema
+        if schema:
+            data["tools"]=schema
+            data["options"]["temperature"]=0
+            if not any(t["function"]["name"]=="create_document" for t in schema):data["options"]["num_predict"]=768
         # The plain text Qwen3 variants support disabling thinking; VL instruct tags do not need it.
         if self.model.startswith("qwen3:"):data["think"]=False
         content=[];raw_calls=[];done=False;total_chars=0;reason=None
@@ -149,8 +152,12 @@ class Ollama:
                         consume(chunk)
                         if done:break
                 else:
-                    resp.read()
-                    try:chunk=resp.json()
+                    body=bytearray()
+                    for part in resp.iter_bytes():
+                        check_cancel(self.stop)
+                        if time.monotonic()>deadline or len(body)+len(part)>1_000_000:raise ProviderError("Local response exceeded time or size limit.")
+                        body.extend(part)
+                    try:chunk=json.loads(body)
                     except ValueError:raise ProviderError("Invalid local model response.") from None
                     consume(chunk)
         except httpx.HTTPError:
